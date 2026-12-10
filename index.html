@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gate, il tuo volo</title>
+<meta name="claude:search" content="Prototipo di sito web per chi viaggia in aereo: si inserisce il numero del volo e si vedono stato, gate, imbarco e cosa fare adesso. Ha sezioni per bagaglio a mano, liquidi, orario per uscire di casa, posto, controlli, servizi in aeroporto, assistenza e diritti in caso di ritardo o cancellazione, più un assistente che risponde alle domande. Stile da segnaletica aeroportuale giallo e nero, simile all'app di una compagnia aerea o a un tracker di voli.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday travel tool, calm and direct, one thing to do at a time
+   IDEA airport wayfinding signs and the departures board, made personal to one flight
+   PICTURE the black flight board with the big yellow gate, and the yellow "Adesso" sign under it
+   COLOUR white ground, near-black ink, signage yellow #ffcc00, green / orange / red only for flight status
+   TYPE Archivo wide 800 for signs and numbers + Inter for text
+   LAYOUT one phone column (max 480px) with four tabs at the bottom; on wide screens the demo panel sits beside it */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1013);--bg2:light-dark(#e7e7e1,#050506);--ink:light-dark(#111,#f3f3ef);--mute:light-dark(#585a60,#a8abb2);--line:light-dark(#e1e1dc,#2c2e34);--card:light-dark(#f3f3ef,#1a1b20);--board:light-dark(#111,#1c1d22);--sign:#ffcc00;--sink:#111;--ok:light-dark(#0a7a3a,#45d27f);--warn:light-dark(#b35100,#ffa24d);--bad:light-dark(#c3141b,#ff6363);--blue:light-dark(#1d5bd0,#80aaff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{font-size:16px;height:100%}html.big{font-size:18.5px}
+body{margin:0;height:100%;background:var(--bg2);color:var(--ink);font:1rem/1.5 Inter,system-ui,-apple-system,sans-serif;overflow:hidden}
+h1,h2,h3,.disp{font-family:Archivo,Inter,sans-serif;font-stretch:112%;letter-spacing:-.02em;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.sm{font-size:.85rem;color:var(--mute)}.hidden,[hidden]{display:none!important}
+svg.ic{width:1.35rem;height:1.35rem;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+<style>
+.stage{height:100%;display:flex;justify-content:center;align-items:stretch}
+.shell{position:relative;display:flex;flex-direction:column;width:100%;max-width:480px;height:100%;background:var(--bg);overflow:hidden}
+@media(min-width:520px){.shell{border-inline:1px solid var(--line)}}
+.logo{display:flex;align-items:center;gap:.45rem;font-family:Archivo,sans-serif;font-weight:800;font-stretch:120%;font-size:1.3rem;letter-spacing:-.02em}
+.mark{flex:none;width:1.55rem;height:1.55rem;border-radius:5px;background:var(--sign);color:var(--sink);display:grid;place-items:center}
+.mark svg{width:1.05rem;height:1.05rem;stroke-width:2.6}
+.btn1{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:3rem;width:100%;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:700;padding:0 1rem}
+.btn2{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:2.75rem;border:1.5px solid var(--ink);border-radius:10px;background:transparent;font-weight:600;padding:0 .9rem;white-space:nowrap}
+.in{width:100%;min-height:3rem;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:0 .8rem;font-size:1rem}
+.in:focus{border-color:var(--ink)}
+</style>
+<div class="shell" id="shell">
+
+<style>
+.start{flex:1;overflow-y:auto}
+.hero{background:var(--sign);color:var(--sink);padding:1.1rem 1.25rem 1.5rem}
+.hero .mark{background:var(--sink);color:var(--sign)}
+.hero h1{font-size:clamp(2.3rem,10vw,3rem);font-weight:800;margin:1.7rem 0 .7rem;text-wrap:balance}
+.hero p{margin:0;max-width:32ch;font-size:1.05rem}
+.signrow{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.8rem;margin-top:1.5rem;background:var(--sink);color:#f4f4f0;border-radius:12px;padding:.8rem 1rem}
+.signrow svg{width:2rem;height:2rem;stroke:var(--sign);stroke-width:2.6}
+.signrow b{font-family:Archivo,sans-serif;font-stretch:118%;font-size:1.7rem;color:var(--sign);line-height:1}
+.signrow span{font-size:.9rem;color:#cfd0cc}
+.signrow em{font-style:normal;font-weight:700;white-space:nowrap}
+.sform{padding:1.25rem 1.25rem .5rem;display:grid;gap:.45rem}
+.sform label{font-weight:600;font-size:.92rem;margin-top:.35rem}
+.bigin{font-family:Archivo,sans-serif;font-weight:700;font-size:1.45rem;font-stretch:115%;letter-spacing:.03em;text-transform:uppercase}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:.6rem}
+.scan{display:flex;align-items:center;justify-content:center;gap:.5rem;min-height:2.9rem;border:1.5px dashed var(--line);border-radius:10px;font-weight:600;cursor:pointer;margin-top:.2rem}
+.scan:focus-within{outline:3px solid var(--blue)}
+.feat{list-style:none;margin:0;padding:1rem 1.25rem 1.25rem;display:grid;gap:.85rem}
+.feat li{display:grid;grid-template-columns:2.4rem 1fr;gap:.8rem;align-items:start}
+.feat i{width:2.4rem;height:2.4rem;border-radius:9px;background:var(--card);display:grid;place-items:center}
+.feat b{display:block}
+.proto{margin:0 1.25rem 1.5rem;padding-top:.9rem;border-top:1px solid var(--line)}
+</style>
+<section class="start" id="start">
+  <div class="hero">
+    <div class="logo"><span class="mark"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></span>Gate</div>
+    <h1>Il tuo volo. Cosa fare adesso.</h1>
+    <p>Qualsiasi compagnia, qualsiasi aeroporto. Senza scaricare niente e senza account.</p>
+    <div class="signrow" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg><div><b>B12</b><br><span>Gate cambiato? Te lo diciamo noi</span></div><em>12 min</em></div>
+  </div>
+  <form class="sform" id="fStart" autocomplete="off">
+    <div class="two">
+      <div><label for="iFlight">Numero del volo</label><input class="in bigin" id="iFlight" value="SK 1542" maxlength="9" aria-describedby="hintF"></div>
+      <div><label for="iDate">Data</label><input class="in" id="iDate" type="date"></div>
+    </div>
+    <button class="btn1" type="submit" style="margin-top:.6rem">Segui il volo</button>
+    <label class="scan" for="iScan"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>Carica la foto della carta d’imbarco</label>
+    <input id="iScan" type="file" accept="image/*" class="hidden">
+    <p class="sm" id="hintF">Volo di esempio: SK 1542 da Milano Malpensa a Barcellona.</p>
+  </form>
+  <ul class="feat">
+    <li><i><svg class="ic" viewBox="0 0 24 24"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg></i><div><b>Ritardi, gate e imbarco in tempo reale</b><span class="sm">Con il motivo spiegato e cosa fare, una cosa alla volta.</span></div></li>
+    <li><i><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></i><div><b>Bagaglio, liquidi e quando uscire di casa</b><span class="sm">Regole del tuo biglietto e del tuo terminal, andata e ritorno.</span></div></li>
+    <li><i><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></i><div><b>I tuoi diritti se qualcosa va storto</b><span class="sm">Piano B pronto e quello che ti spetta, per qualsiasi compagnia.</span></div></li>
+  </ul>
+  <p class="sm proto">Prototipo per il corso di Design dei Servizi Digitali. I dati del volo sono simulati.</p>
+</section>
+
+<style>
+.top{display:flex;align-items:center;gap:.4rem;padding:.55rem .6rem .55rem 1rem;border-bottom:1px solid var(--line);background:var(--bg)}
+.fchip{display:flex;flex-direction:column;line-height:1.15;margin-left:.35rem;padding-left:.7rem;border-left:1px solid var(--line)}
+.fchip b{font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fchip span{font-size:.78rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fchip{flex:1 1 auto}
+@media(max-width:430px){.top .lw{display:none}.fchip{margin-left:.1rem}}
+.top .sp{flex:1}
+.ibtn{width:2.75rem;height:2.75rem;border:0;background:none;border-radius:10px;display:grid;place-items:center;flex:none}
+.ibtn:hover{background:var(--card)}
+main{flex:1;overflow-y:auto;padding:1rem 1rem 1.5rem;scroll-behavior:smooth}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0)}
+.tabs button{border:0;background:none;min-height:3.6rem;display:grid;justify-items:center;align-content:center;gap:.15rem;font-size:.78rem;color:var(--mute);padding:.3rem 0}
+.tabs button span.t{padding:.2rem .9rem;border-radius:99px}
+.tabs button[aria-current=page]{color:var(--ink);font-weight:700}
+.tabs button[aria-current=page] span.t{background:var(--sign);color:var(--sink)}
+.tabs small{display:block;font-size:.66rem;line-height:1.15;font-weight:500;color:var(--mute);padding:0 .15rem;text-align:center}
+.tabs button{align-content:start;padding-top:.45rem}
+.askbar{padding:.5rem .75rem;border-bottom:1px solid var(--line);background:var(--bg)}
+.askbar .ask{min-height:2.9rem;border-width:2px}
+.guide{padding:.45rem .75rem;border-top:1px solid var(--line);background:var(--bg)}
+.guide button{width:100%;display:flex;align-items:center;justify-content:center;gap:.5rem;min-height:3rem;border:0;border-radius:12px;background:#1f8f4e;color:#fff;font-weight:700;font-size:1rem;padding:0 .8rem}
+</style>
+<header class="top hidden" id="top">
+  <div class="logo"><span class="mark"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></span><span class="lw">Gate</span></div>
+  <div class="fchip"><b id="fcode">SK 1542 · MXP → BCN</b><span id="clock">ore 9:05</span></div>
+  <button class="ibtn" data-act="share" aria-label="Condividi il viaggio"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/></svg></button>
+  <button class="ibtn" data-act="settings" aria-label="Impostazioni"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+</header>
+<div class="askbar hidden" id="askbar"><button class="ask" data-act="chat"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>Cosa ti serve?</span><em>Chiedi o cerca</em></button></div>
+<main id="main" class="hidden" tabindex="-1"></main>
+<div class="guide hidden" id="guide"><button data-act="sendScreen"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z"/></svg><span>Manda questa schermata a chi ti aiuta</span></button></div>
+<nav class="tabs hidden" id="tabs" aria-label="Sezioni">
+  <button data-act="tab" data-arg="volo"><span class="t"><svg class="ic" viewBox="0 0 24 24"><path d="M3 15l18-6M8 13.4 5 8l2-.6 5 4.3M11 12.4l3.5 6.6 2-.7-.8-7.6"/></svg></span>Volo<small>stato e gate</small></button>
+  <button data-act="tab" data-arg="prepara"><span class="t"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M9 12h6"/></svg></span>Prepara<small>bagaglio e liquidi</small></button>
+  <button data-act="tab" data-arg="aeroporto"><span class="t"><svg class="ic" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>Aeroporto<small>controlli e servizi</small></button>
+  <button data-act="tab" data-arg="aiuto"><span class="t"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span>Aiuto e diritti<small>rimborsi e assistenza</small></button>
+</nav>
+
+<style>
+.toast{position:absolute;left:.6rem;right:.6rem;top:.6rem;z-index:50;display:grid;grid-template-columns:auto 1fr auto;gap:.7rem;align-items:start;background:var(--ink);color:var(--bg);border-radius:16px;padding:.8rem .85rem;box-shadow:0 10px 30px rgb(0 0 0/.25);font-size:.92rem;cursor:pointer}
+.toast.in{animation:drop .35s ease-out}
+@keyframes drop{from{transform:translateY(-120%);opacity:0}to{transform:none;opacity:1}}
+.toast .th{display:flex;justify-content:space-between;gap:.5rem}.toast .th span{opacity:.7;font-size:.78rem;white-space:nowrap}
+.toast .tbtn{border:0;border-radius:8px;background:var(--sign);color:var(--sink);font-weight:700;min-height:2.4rem;padding:0 .7rem;align-self:center}
+.sheet{position:absolute;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column}
+.shead{display:flex;align-items:center;gap:.4rem;padding:.5rem .6rem;border-bottom:1px solid var(--line)}
+.shead h2{font-size:1.25rem;flex:1}
+.sbody{flex:1;overflow-y:auto;padding:1rem}
+.tog{display:grid;grid-template-columns:1fr auto;gap:.8rem;align-items:center;padding:.85rem 0;border-bottom:1px solid var(--line)}
+.tog b{display:block}
+.sw{position:relative;width:3.1rem;height:1.85rem;flex:none}
+.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
+.sw i{position:absolute;inset:0;border-radius:99px;background:var(--line);transition:background .2s}
+.sw i::after{content:"";position:absolute;top:.2rem;left:.2rem;width:1.45rem;height:1.45rem;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgb(0 0 0/.3);transition:transform .2s}
+.sw input:checked+i{background:var(--ok)}.sw input:checked+i::after{transform:translateX(1.25rem)}
+.sw input:focus-visible+i{outline:3px solid var(--blue);outline-offset:2px}
+.wa{margin:.4rem 0 0;padding:.6rem .75rem;border-radius:12px 12px 12px 3px;background:light-dark(#e2f7d9,#173322);font-size:.88rem}
+</style>
+<div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+
+<section class="sheet" id="sSettings" hidden aria-label="Impostazioni">
+  <div class="shead"><button class="ibtn" data-act="close" aria-label="Chiudi"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><h2>Impostazioni</h2></div>
+  <div class="sbody">
+    <p class="sm" style="margin-top:0">Sono tutte facoltative. Mettono in evidenza quello che ti serve, ma nel sito resta tutto visibile per tutti.</p>
+    <div class="tog"><div><b>Testo più grande</b><span class="sm">Ingrandisce tutto il sito.</span></div><label class="sw"><input type="checkbox" data-set="big" aria-label="Testo più grande"><i></i></label></div>
+    <div class="tog"><div><b>Avvisi anche su WhatsApp</b><span class="sm">Per chi non vuole tenere aperto il sito.</span><p class="wa">Gate: il tuo volo SK 1542 ha cambiato gate. Ora è C3, a 14 minuti a piedi.</p></div><label class="sw"><input type="checkbox" data-set="wa" aria-label="Avvisi anche su WhatsApp"><i></i></label></div>
+    <div class="tog"><div><b>Ho un bagaglio da stiva</b><span class="sm">Aggiunge il tempo per lasciarlo e ti avvisa quando arriva al nastro.</span></div><label class="sw"><input type="checkbox" data-set="stiva" aria-label="Ho un bagaglio da stiva"><i></i></label></div>
+    <div class="tog"><div><b>Viaggio con qualcuno che ha bisogno di aiuto</b><span class="sm">Mette “Chiedi aiuto” in prima pagina.</span></div><label class="sw"><input type="checkbox" data-set="help" aria-label="Viaggio con qualcuno che ha bisogno di aiuto"><i></i></label></div>
+    <div class="tog"><div><b>Modalità guidata</b><span class="sm">Aggiunge in basso un pulsante per mandare su WhatsApp quello che vedi a chi ti aiuta da casa, così ti guida passo passo.</span></div><label class="sw"><input type="checkbox" data-set="guide" aria-label="Modalità guidata"><i></i></label></div>
+    <div style="display:grid;gap:.6rem;margin-top:1.2rem">
+      <button class="btn2" data-act="demoToggle">Apri il pannello demo</button>
+      <button class="btn2" data-act="restart">Segui un altro volo</button>
+    </div>
+  </div>
+</section>
+
+<style>
+.prev{border:1.5px solid var(--line);border-radius:14px;padding:.9rem;margin:.8rem 0}
+.prev b{font-family:Archivo,sans-serif;font-stretch:112%;font-size:1.25rem}
+.linkrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem;margin-top:.6rem}
+</style>
+<section class="sheet" id="sShare" hidden aria-label="Condividi il viaggio">
+  <div class="shead"><button class="ibtn" data-act="close" aria-label="Chiudi"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><h2>Condividi il viaggio</h2></div>
+  <div class="sbody">
+    <p style="margin-top:0">Chi ti aspetta o ti segue da casa apre il link dal browser, senza scaricare niente. Riceve gli stessi avvisi: ritardi, cambi di gate, atterraggio.</p>
+    <p class="sm">Cosa vede chi apre il link</p>
+    <div class="prev" id="sharePrev"></div>
+    <p class="sm">Non vede il tuo posto, la carta d’imbarco né i tuoi dati.</p>
+    <label class="sm" for="shareLink">Link di esempio</label>
+    <div class="linkrow"><input class="in" id="shareLink" readonly value="gate.link/v/7Q4M-SK1542"><button class="btn2" data-act="copy" id="copyBtn">Copia</button></div>
+  </div>
+</section>
+
+<style>
+.chat{display:flex;flex-direction:column}
+.mode{font-size:.75rem;color:var(--mute);display:block;font-weight:500;letter-spacing:0;font-family:Inter,sans-serif;margin-top:.15rem}
+.log{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.35rem}
+.msg{max-width:86%;padding:.65rem .85rem;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--ink);color:var(--bg);border-bottom-right-radius:4px;margin-top:.5rem}
+.msg.bot{align-self:flex-start;background:var(--card);border-bottom-left-radius:4px;margin-top:.5rem}
+.msgx{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .5rem;max-width:92%}
+.mbtn{border:0;border-radius:99px;background:var(--sign);color:var(--sink);font-weight:700;min-height:2.4rem;padding:0 .9rem;font-size:.9rem}
+.msgx .ibtn{width:2.4rem;height:2.4rem}.msgx .sm{font-size:.75rem}
+.dots{display:inline-flex;gap:.25rem}.dots i{width:.45rem;height:.45rem;border-radius:50%;background:var(--mute);animation:bl 1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes bl{50%{opacity:.25}}
+.cchips{display:flex;gap:.45rem;overflow-x:auto;padding:.2rem 1rem .6rem}
+.cchips button,.chips button{flex:none;border:1.5px solid var(--line);background:var(--bg);border-radius:99px;min-height:2.6rem;padding:0 .85rem;font-size:.9rem;white-space:nowrap}
+.cform{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.4rem;padding:.6rem;border-top:1px solid var(--line)}
+.cform .ibtn{border:1.5px solid var(--line)}
+.cform .send{background:var(--ink);color:var(--bg);border:0}
+.mic.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+</style>
+<section class="sheet chat" id="sChat" hidden aria-label="Cosa ti serve">
+  <div class="shead"><button class="ibtn" data-act="close" aria-label="Chiudi"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><h2>Cosa ti serve?<span class="mode" id="chatMode">Risposte pronte</span></h2></div>
+  <div class="log" id="chatLog" aria-live="polite"></div>
+  <div class="cchips" id="chatChips"></div>
+  <form class="cform" id="chatForm" autocomplete="off">
+    <input class="in" id="chatIn" placeholder="Scrivi una domanda" aria-label="Scrivi una domanda">
+    <button type="button" class="ibtn mic hidden" id="micBtn" aria-label="Fai la domanda a voce"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button type="submit" class="ibtn send" aria-label="Invia"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+  </form>
+</section>
+</div>
+
+<style>
+.demo{width:340px;flex:none;height:100%;overflow-y:auto;background:var(--bg);border-left:1px solid var(--line);padding:1rem 1.1rem 1.5rem;font-size:.92rem}
+.demo h2{font-size:1.3rem}.demo h3{font-size:1rem;margin:1.1rem 0 .45rem}
+.dh{display:flex;align-items:center;justify-content:space-between}
+.dg{display:flex;flex-wrap:wrap;gap:.35rem}
+.dg button{border:1.5px solid var(--line);background:var(--bg);border-radius:8px;min-height:2.5rem;padding:0 .7rem;font-size:.88rem}
+.dg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.demoOpen{position:fixed;top:1rem;right:1rem;z-index:5;display:none}
+@media(min-width:1000px){body:not(.demo-on) .demoOpen{display:inline-flex}}
+@media(max-width:999px){.demo{position:fixed;left:0;right:0;bottom:0;width:auto;height:auto;max-height:72%;z-index:60;border:0;border-top:1px solid var(--line);box-shadow:0 -12px 40px rgb(0 0 0/.3);border-radius:18px 18px 0 0}}
+</style>
+<aside class="demo" id="demo" hidden aria-label="Pannello demo">
+  <div class="dh"><h2>Pannello demo</h2><button class="ibtn" data-act="demoToggle" aria-label="Chiudi il pannello demo"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <p class="sm">Simula cosa succede al volo, come un test Wizard of Oz. Serve per i test con gli utenti e per la presentazione.</p>
+  <h3>Momento del viaggio</h3>
+  <div class="dg"><button data-demo="m:prima">Il giorno prima</button><button data-demo="m:verso">Verso l’aeroporto</button><button data-demo="m:aeroporto">In aeroporto</button><button data-demo="m:gate">Zona gate</button><button data-demo="m:arrivo">Arrivato</button></div>
+  <h3>Stato del volo</h3>
+  <div class="dg"><button data-demo="s:ok">In orario</button><button data-demo="s:d45">Ritardo previsto 45 min</button><button data-demo="s:d150">Ritardo 2 h 30</button><button data-demo="s:risk">Rischio cancellazione</button><button data-demo="s:cancel">Cancellato</button></div>
+  <h3>Gate</h3>
+  <div class="dg"><button data-demo="g:none">Non ancora assegnato</button><button data-demo="g:b12">B12</button><button data-demo="g:c3">Cambia in C3</button></div>
+  <h3>Imbarco</h3>
+  <div class="dg"><button data-demo="b:next">Sale il gruppo successivo</button><button data-demo="b:reset">Imbarco da capo</button><button data-demo="bus">Imbarco con bus</button></div>
+  <h3>Coda ai controlli</h3>
+  <div class="dg"><button data-demo="q:normale">Normale</button><button data-demo="q:lunga">Lunga</button></div>
+  <h3>Bagaglio da stiva all’arrivo</h3>
+  <div class="dg"><button data-demo="bag:belt">Sul nastro</button><button data-demo="bag:missing">Non arrivato</button></div>
+  <h3>Tutto</h3>
+  <div class="dg"><button data-demo="reset">Ricomincia la demo</button></div>
+  <p class="sm" style="margin-top:1rem">Scorciatoia: tasto D per aprire e chiudere questo pannello.</p>
+</aside>
+<button class="btn2 demoOpen" data-act="demoToggle">Pannello demo</button>
+</div>
+
+<style>
+.card{background:var(--card);border-radius:16px;padding:1rem;margin-bottom:.85rem}
+.card h3,.sec h2{font-size:1.15rem;font-weight:700}
+.card p{margin:.45rem 0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.row>:first-child{flex:1 1 auto}.row>.pill,.row>.btn2,.row>.tag{flex:none}
+.sec{margin:1.6rem 0 .7rem}
+.sec h2{font-size:1.55rem;font-weight:800}
+.sec p{margin:.35rem 0 0;color:var(--mute)}
+.pill{display:inline-flex;align-items:center;gap:.35rem;padding:.28rem .65rem;border-radius:99px;font-weight:700;font-size:.82rem;white-space:nowrap;color:#fff}
+.pill.ok{background:#0a7a3a}.pill.warn{background:#b35100}.pill.bad{background:#c3141b}.pill.blue{background:#1d5bd0}
+.board{background:var(--board);color:#f4f4f0;border-radius:18px;padding:1rem 1.1rem 1.05rem;margin-bottom:.85rem}
+.b1{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:.5rem .6rem}.b1 .sm{white-space:nowrap}
+.code{font-family:Archivo,sans-serif;font-weight:800;font-stretch:118%;font-size:1.55rem;line-height:1.05}
+.board .sm{color:#b9bbb6}
+.b2{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.7rem;align-items:center;margin:1rem 0 .9rem}
+.ap{font-family:Archivo,sans-serif;font-weight:800;font-stretch:120%;font-size:2.1rem;line-height:1}
+.tm{font-weight:600;white-space:nowrap}.tm s{color:#8d8f8a;font-weight:500;margin-right:.3rem}
+.b2 .r{text-align:right}
+.path{height:2rem;position:relative}
+.path::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px dashed #5f615c}
+.path svg{position:absolute;top:50%;width:1.6rem;height:1.6rem;transform:translate(-50%,-50%);fill:var(--sign);stroke:none}
+.b3{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1.1rem;align-items:end;border-top:1px solid #34363a;padding-top:.85rem}
+.gate{font-family:Archivo,sans-serif;font-weight:800;font-stretch:120%;font-size:clamp(3.4rem,17vw,4.6rem);line-height:.9;color:var(--sign)}
+.gate.zone{font-size:2rem;line-height:1.1}
+.b3r{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.4rem,1fr));gap:.5rem .8rem}
+.b3r div{display:grid}.b3r b{font-size:1.15rem;white-space:nowrap}
+.why{margin:.85rem 0 0;font-size:.92rem;color:#dcdcd7}
+.now{background:var(--sign);color:var(--sink);border-radius:16px;padding:.95rem 1rem 1rem;margin-bottom:.85rem}
+.nowh{display:flex;align-items:center;gap:.4rem;font-family:Archivo,sans-serif;font-weight:800;font-stretch:115%;font-size:1rem}
+.nowh svg{stroke-width:2.6}
+.nowt{font-size:1.2rem;font-weight:700;line-height:1.3;margin:.35rem 0 0}
+.nows{margin:.35rem 0 0}
+.nowb{margin-top:.75rem;border:0;border-radius:10px;background:var(--sink);color:var(--sign);font-weight:700;min-height:2.75rem;padding:0 1rem}
+.gban{background:var(--sink);color:#fff;border-radius:16px;padding:.9rem 1rem;margin-bottom:.85rem;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .8rem;align-items:center;border:3px solid var(--sign)}
+.gban.urg{border-color:#ff5b5b}
+.gban .g2{font-family:Archivo,sans-serif;font-weight:800;font-stretch:118%;font-size:2rem;white-space:nowrap}
+.gban .g2 s{color:#8d8f8a;font-size:1.3rem}.gban .g2 b{color:var(--sign)}
+.gban .g3{grid-column:1/-1;font-weight:600}
+.groups{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.3rem;margin:.75rem 0 .3rem}
+.g{display:grid;place-items:center;min-height:2.6rem;border-radius:8px;background:var(--bg);border:1.5px solid var(--line);font-weight:700;font-size:.9rem;white-space:nowrap}
+.g.done{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.g.cur{background:var(--sign);color:var(--sink);border-color:var(--sink)}
+.g.mine{outline:2.5px solid var(--blue);outline-offset:1px}
+.bus,.okline{display:flex;gap:.5rem;align-items:flex-start;font-weight:600}
+.okline svg{color:var(--ok)}
+.chk{display:flex;align-items:center;gap:.6rem;min-height:2.75rem;font-size:.95rem}
+.chk input{width:1.25rem;height:1.25rem;accent-color:var(--ink)}
+.rr{padding:.7rem 0;border-top:1px solid var(--line)}
+.rr:first-of-type{border-top:0}
+.rr .row b{font-size:1rem}
+.bar{height:.55rem;border-radius:99px;background:var(--line);overflow:hidden;margin:.45rem 0 .35rem}
+.bar i{display:block;height:100%;background:var(--warn);border-radius:99px}
+.bar i.full{background:var(--ok)}
+.tag{font-size:.78rem;font-weight:700;padding:.15rem .5rem;border-radius:99px;white-space:nowrap;background:var(--line)}
+.tag.on{background:var(--ok);color:#fff}
+.note{font-size:.8rem;color:var(--mute);margin:.6rem 0 0}
+.askb{margin:1.1rem 0 1rem}
+.ask{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.6rem;min-height:3.4rem;border:2px solid var(--ink);border-radius:14px;background:var(--bg);padding:0 1rem;text-align:left}
+.ask span{font-weight:700;font-size:1.05rem}.ask em{font-style:normal;color:var(--mute);font-size:.85rem;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.55rem}
+.chips button{white-space:normal;text-align:left}
+.opts{display:grid;gap:.5rem;margin:.7rem 0}
+.opt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.7rem;align-items:start;padding:.75rem .8rem;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);cursor:pointer}
+.opt input{margin-top:.2rem;width:1.2rem;height:1.2rem;accent-color:var(--ink)}
+.opt.on{border-color:var(--ink)}
+.opt span{display:grid;gap:.1rem}
+details summary{cursor:pointer;font-weight:600;min-height:2.5rem;display:flex;align-items:center}
+ul.plain{margin:.2rem 0 0;padding-left:1.1rem}ul.plain li{margin:.35rem 0}
+.foot{font-size:.78rem;color:var(--mute);text-align:center;margin:1.6rem 0 .4rem}
+.subnav{display:flex;gap:.4rem;overflow-x:auto;margin:-.2rem -1rem .4rem;padding:0 1rem .2rem}
+.subnav button{flex:none;border:0;background:var(--card);border-radius:99px;min-height:2.5rem;padding:0 .9rem;font-weight:600;font-size:.88rem}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:.25rem;margin:.6rem 0}
+.seg button{border:0;border-radius:9px;background:none;min-height:2.6rem;font-weight:600;font-size:.9rem}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.incl{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.25rem}
+.incl li{display:flex;gap:.45rem;align-items:flex-start;font-weight:600}.incl svg{color:var(--ok);flex:none;margin-top:.1rem}
+.ptag{justify-self:start;font-size:.8rem;font-weight:700;padding:.18rem .55rem;border-radius:99px;white-space:nowrap;margin-bottom:.2rem}
+.ptag.free{background:light-dark(#d9f2e2,#16341f);color:var(--ok)}.ptag.adv{background:light-dark(#ffe6cc,#3a2410);color:var(--warn)}.ptag.refund{background:light-dark(#dde7fb,#17223a);color:var(--blue)}
+ul.plain .ptag{display:inline-block;margin:0 .2rem .15rem 0}
+.opt .od{font-size:.95rem;line-height:1.35}
+.how{margin:.2rem 0 .7rem}.how p{margin:.2rem 0 0}
+.bsum{margin-top:.9rem;padding:.8rem .85rem;border-radius:12px;background:var(--bg);border:1.5px solid var(--ok)}
+.bsum .btn2{margin-top:.6rem}
+.dims{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem}
+.dims label{font-size:.78rem;color:var(--mute);display:grid;gap:.2rem}
+.dims .in{padding:0 .5rem;text-align:center;font-weight:700}
+.verdict{display:grid;gap:.15rem;border-radius:12px;padding:.8rem .9rem;margin:.7rem 0 .4rem;color:#fff}
+.verdict b{font-family:Archivo,sans-serif;font-stretch:115%;font-size:1.6rem;line-height:1}
+.verdict.ok{background:#0a7a3a}.verdict.bad{background:#c3141b}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.5rem 0 .7rem}
+.cmp div{background:var(--bg);border-radius:10px;padding:.6rem .75rem;display:grid}
+.cmp b{font-family:Archivo,sans-serif;font-stretch:112%;font-size:1.4rem;white-space:nowrap}.cmp .badt{color:var(--bad)}
+.legs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.6rem 0}
+.leg{background:var(--bg);border-radius:12px;padding:.75rem;display:grid;gap:.2rem;align-content:start}
+.leg b{font-family:Archivo,sans-serif;font-stretch:112%;font-size:1.35rem;line-height:1.05}
+.items{display:grid;margin-top:.3rem}
+.it{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:.6rem;align-items:center;padding:.55rem 0;border-top:1px solid var(--line)}
+.it input{width:1.2rem;height:1.2rem;accent-color:var(--ink)}
+.yn{font-size:.78rem;font-weight:700;padding:.15rem .45rem;border-radius:6px;white-space:nowrap}
+.yn.y{background:light-dark(#d9f2e2,#16341f);color:var(--ok)}.yn.n{background:light-dark(#fbdcdc,#3a1416);color:var(--bad)}
+.big{font-family:Archivo,sans-serif;font-weight:800;font-stretch:118%;font-size:clamp(2.6rem,13vw,3.4rem);line-height:1}
+.parts{display:grid;gap:.35rem;margin-top:.8rem}
+.part{display:grid;grid-template-columns:minmax(0,1fr) 4.2rem;gap:.6rem;align-items:center;font-size:.9rem}
+.part .pb{height:.5rem;background:var(--ink);border-radius:99px;margin-top:.25rem}
+.part b{text-align:right;white-space:nowrap}
+.plane{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:2px;padding:.6rem .5rem .6rem 1.4rem;background:var(--bg);border-radius:40px 12px 12px 40px;margin:.7rem 0 .4rem}
+.st{aspect-ratio:1/1.15;border-radius:2px;background:var(--line)}
+.st.x{background:var(--ok)}.st.me{background:var(--blue)}.st.av{background:light-dark(#f2b6b6,#6b2a2c)}.st.ai{background:none;height:.7rem;aspect-ratio:auto}
+.leg2{display:flex;flex-wrap:wrap;gap:.3rem .9rem;font-size:.8rem;color:var(--mute)}
+.leg2 i{display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.3rem;vertical-align:-1px}
+.seatopt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .7rem;align-items:center;padding:.7rem 0;border-top:1px solid var(--line)}
+.lanes{display:grid;gap:.5rem;margin:.6rem 0}
+.lane{display:grid;grid-template-columns:7.6rem minmax(0,1fr) 4.4rem;gap:.6rem;align-items:center;font-size:.92rem}
+.lane .lb{height:.75rem;border-radius:99px;background:var(--mute)}
+.lane.best .lb{background:var(--ok)}
+.lane b{text-align:right;white-space:nowrap}
+.slots{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0}
+.slots button{border:1.5px solid var(--line);background:var(--bg);border-radius:9px;min-height:2.6rem;padding:0 .8rem;font-weight:700}
+.filt{display:flex;gap:.4rem;overflow-x:auto;margin:.6rem -1rem .4rem;padding:0 1rem}
+.filt button{flex:none;border:1.5px solid var(--line);background:var(--bg);border-radius:99px;min-height:2.5rem;padding:0 .85rem;font-size:.9rem}
+.filt button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.svc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.2rem .7rem;align-items:center;padding:.7rem 0;border-top:1px solid var(--line)}
+.svc .mins{font-weight:700;white-space:nowrap}
+.svc .btn2{grid-column:1/-1;justify-self:start;min-height:2.4rem}
+.steps{list-style:none;margin:.6rem 0 0;padding:0;display:grid;gap:.1rem}
+.steps li{display:grid;grid-template-columns:1.6rem minmax(0,1fr);gap:.6rem;align-items:start;padding:.35rem 0;color:var(--mute)}
+.steps li.done{color:var(--ink)}
+.steps li i{width:1.35rem;height:1.35rem;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;margin-top:.1rem}
+.steps li.done i{background:var(--ok);border-color:var(--ok);color:#fff}
+.steps li:not(.done) i svg{display:none}
+.steps li.done i svg{width:.85rem;height:.85rem;stroke-width:3}
+.kinds{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}
+.kinds button{border:1.5px solid var(--line);background:var(--bg);border-radius:10px;min-height:2.75rem;padding:0 .85rem;font-weight:600}
+.kinds button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.field{display:grid;gap:.25rem;margin:.5rem 0}
+.field label{font-size:.85rem;font-weight:600}
+.law details{border-top:1px solid var(--line);padding:.2rem 0}
+.law details p{margin:.2rem 0 .7rem}
+</style>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const hm=m=>{m=((Math.round(m)%1440)+1440)%1440;return Math.floor(m/60)+':'+pad(m%60)};
+const dur=m=>m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':'');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const KEY='gate.proto.v2';
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}};
+const saved=load();
+
+const I={
+ arrow:'<svg class="ic" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg>',
+ check:'<svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+ search:'<svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
+ spk:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+ bus:'<svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 11h16M8 20v-3M16 20v-3"/></svg>',
+ plane:'<svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" transform="rotate(90 12 12)"/></svg>'
+};
+
+/* Volo di esempio: dati simulati */
+const F={code:'SK 1542',air:'Skyla',from:'Milano Malpensa',fromC:'MXP',term:'T1',to:'Barcellona',toC:'BCN',dep:640,arr:745,board:600,close:620,group:4};
+const NOW={prima:-360,verso:495,aeroporto:545,gate:590,arrivo:760};
+const MOM={prima:'il giorno prima',verso:'verso l’aeroporto',aeroporto:'in aeroporto, prima dei controlli',gate:'dopo i controlli, zona gate',arrivo:'arrivato a Barcellona'};
+const ORIG={cadorna:{n:'Treno da Milano Cadorna',m:37},centrale:{n:'Treno da Milano Centrale',m:52},auto:{n:'Auto da Milano centro, con parcheggio',m:60}};
+const OPT=[
+ {id:'sk1548',pay:'free',tag:'Gratis, cambio automatico',t:'SK 1548 · oggi alle 15:30',d:'Stessa compagnia. Arrivi alle 17:15.',n:'9 posti rimasti',code:'SK 1548',dep:'15:30',arr:'17:15',conf:'Sei sul SK 1548 delle 15:30. La carta d’imbarco è già aggiornata.'},
+ {id:'domani',pay:'free',tag:'Gratis, cambio automatico',t:'SK 1542 · domani alle 10:40',d:'Stessa compagnia, con hotel e cena pagati stanotte.',n:'Navetta per l’hotel alle 18:00 dall’uscita 6',code:'SK 1542',dep:'domani 10:40',arr:'12:25',conf:'Sei sul volo di domani alle 10:40. Hotel e cena sono pagati, il voucher è in Aiuto e diritti.'},
+ {id:'au233',pay:'adv',tag:'Anticipi tu 164 €',t:'AU 233 · oggi alle 13:55 da Linate',d:'Altra compagnia. Il biglietto nuovo lo paghi tu, Skyla ti rimborsa quello vecchio.',n:'Arrivi prima, alle 15:40',code:'AU 233',dep:'13:55',arr:'15:40',conf:'Hai scelto AU 233 da Linate alle 13:55, pagato da te (pagamento simulato). Il rimborso del tuo biglietto Skyla è già richiesto.'},
+ {id:'rimborso',pay:'refund',tag:'Rimborso entro 7 giorni',t:'Rinuncio al viaggio',d:'Ti ridanno tutto il prezzo del biglietto.',n:'',code:'SK 1542',dep:'—',arr:'—',conf:'Rimborso richiesto: arriva entro 7 giorni. Ti spetta anche il risarcimento, il modulo è già compilato.'}
+];
+const FARES={base:{n:'Base',inc:['Borsa sotto il sedile, 40 × 30 × 20 cm']},priority:{n:'Priority',inc:['Borsa sotto il sedile','Trolley in cabina, 10 kg','Imbarco prioritario']},flex:{n:'Flex',inc:['Borsa sotto il sedile','Trolley in cabina, 10 kg','Bagaglio da stiva, 20 kg','Cambio volo gratis']}};
+const trolleyOk=()=>S.fare!=='base';
+const LIM={sotto:{d:[40,30,20],kg:0,n:'Borsa sotto il sedile'},trolley:{d:[55,40,20],kg:10,n:'Trolley in cabina'}};
+const ITEMS=[{id:'profumo',n:'Profumo',ml:150},{id:'crema',n:'Crema solare',ml:200},{id:'shampoo',n:'Shampoo',ml:250},{id:'dentifricio',n:'Dentifricio',ml:75},{id:'vino',n:'Bottiglia di vino',ml:750},{id:'borraccia',n:'Borraccia piena',ml:750}];
+const SVC={
+ acqua:[{n:'Fontanella gratuita',w:'Dopo i controlli, vicino ai bagni della zona B',m:2},{n:'Fontanella gratuita',w:'Zona C, davanti al gate C5',m:6}],
+ cibo:[{n:'Panino caprese e acqua',w:'Bar zona B · ritiro allo scaffale del tuo gate',m:3,p:9.5},{n:'Cornetto e cappuccino',w:'Caffetteria centrale · ritiro allo scaffale del tuo gate',m:5,p:4.8},{n:'Insalata di farro',w:'Bistrot zona B · ritiro allo scaffale del tuo gate',m:4,p:8.9}],
+ prese:[{n:'Tavolo con prese USB-C e 230 V',w:'Tra i gate B10 e B14',m:1},{n:'Postazioni lavoro con prese',w:'Area relax sopra la zona B',m:5}],
+ tranquilli:[{n:'Area silenziosa',w:'Sopra la zona B: poltrone, niente annunci',m:5},{n:'Sala di preghiera e meditazione',w:'Zona centrale, piano partenze',m:8}],
+ bagni:[{n:'Bagni',w:'Accanto al gate B12',m:1},{n:'Bagno accessibile con fasciatoio',w:'Zona B, vicino alla fontanella',m:2}]
+};
+const FILT=[['acqua','Acqua'],['cibo','Cibo'],['prese','Prese'],['tranquilli','Posti tranquilli'],['bagni','Bagni']];
+const KINDS=['Sedia a rotelle','Accompagnamento fino al gate','Prima volta in aereo','Viaggio con bambini piccoli','Altro'];
+const ACT={trolley:{l:'Controlla il trolley',go:'prepara:p-trolley'},liquidi:{l:'Vedi i liquidi',go:'prepara:p-liquidi'},uscire:{l:'Calcola quando uscire',go:'prepara:p-uscire'},posto:{l:'Vedi i posti',go:'prepara:p-posto'},controlli:{l:'Vedi i controlli',go:'aeroporto:a-controlli'},servizi:{l:'Apri la mappa dei servizi',go:'aeroporto:a-servizi'},cibo:{l:'Ordina da mangiare',go:'aeroporto:a-servizi',f:'cibo'},acqua:{l:'Trova la fontanella',go:'aeroporto:a-servizi',f:'acqua'},aiuto:{l:'Chiedi aiuto',go:'aeroporto:a-aiuto'},diritti:{l:'Vedi i tuoi diritti',go:'aiuto:d-diritti'},pianob:{l:'Vedi il piano B',go:'volo:v-pianob'},bagaglio:{l:'Vedi il bagaglio',go:'aiuto:d-bagaglio'},tempo:{l:'Quanto tempo ho',go:'aeroporto:a-tempo'},condividi:{l:'Condividi il viaggio',share:1}};
+
+const BASE=()=>({tab:'volo',moment:'aeroporto',status:'ok',delay:0,gate:'B12',prevGate:null,board:0,bus:false,queue:'normale',bag:'belt',rebook:null,pick:null,hold:false,origin:'cadorna',kind:null,helpStep:0,order:null,filter:'acqua',bagForm:{type:'trolley',l:56,w:40,h:23,kg:8},fare:'base',items:{profumo:true,crema:true,borraccia:true,dentifricio:true},ml:'',seat:'22C',slot:null,claim:0,claimType:'Trolley nero rigido',notify:true,voucher:false});
+const S=Object.assign(BASE(),{started:!!saved.started,demo:!!saved.demo,set:Object.assign({big:false,wa:false,stiva:false,help:false,guide:false},saved.set||{}),chat:[]});
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify({started:S.started,demo:S.demo,set:S.set}))}catch(e){}};
+
+/* Tempi */
+const D=()=>(S.status==='cancel'||S.status==='rebook')?0:S.delay;
+const nowMin=()=>NOW[S.moment];
+const boardAt=()=>F.board+D();
+const groupAt=()=>boardAt()+(F.group-1)*5;
+const walk=()=>S.moment==='gate'?(S.gate==='C3'?14:1):(S.gate==='C3'?18:12);
+const queueMin=()=>S.queue==='lunga'?32:9;
+const beforeSec=()=>['prima','verso','aeroporto'].includes(S.moment);
+const stayUntil=()=>groupAt()-walk()-3-(beforeSec()?queueMin():0);
+const clock=()=>S.moment==='prima'?'il giorno prima, ore 18:00':'ore '+hm(nowMin())+' · '+MOM[S.moment];
+const opt=()=>OPT.find(o=>o.id===S.rebook);
+function leave(){const parts=[['Viaggio fino al Terminal 1',ORIG[S.origin].m]];if(S.set.stiva)parts.push(['Lasciare il bagaglio da stiva',10]);parts.push(['Coda ai controlli, prevista',queueMin()],['A piedi fino al gate',S.gate==='C3'?18:12],['Margine',15]);const tot=parts.reduce((a,p)=>a+p[1],0);return{t:boardAt()-tot,parts,tot}}
+
+function st(){
+ if(S.status==='rebook'){const o=opt();return{cls:'blue',lab:o.id==='rimborso'?'Rimborso richiesto':'Nuovo volo',why:'Scelto dopo la cancellazione del SK 1542 delle 10:40, senza passare dal banco.'}}
+ if(S.status==='cancel')return{cls:'bad',lab:'Cancellato',why:'Guasto tecnico all’aereo. La compagnia lo ha annunciato alle 9:12.'}
+ if(S.status==='risk')return{cls:'warn',lab:'Rischio cancellazione',why:'L’aereo che ti porta è fermo a Bruxelles per un guasto. La compagnia non ha ancora annunciato niente.'}
+ if(S.moment==='arrivo')return{cls:'ok',lab:'Atterrato',why:'Atterrato a Barcellona alle '+hm(F.arr+D()-4)+'.'}
+ if(S.delay>=120)return{cls:'warn',lab:'Ritardo '+dur(S.delay),why:'L’aereo che ti porta ha avuto un guasto a Bruxelles. Ne arriva uno sostitutivo.'}
+ if(S.delay>0)return{cls:'warn',lab:'Ritardo previsto '+dur(S.delay),why:'L’aereo che ti porta è ancora a Bruxelles. Lo vediamo dalla sua posizione, prima dell’annuncio ufficiale.'}
+ return{cls:'ok',lab:'In orario',why:'L’aereo che ti porta è già atterrato a Malpensa.'}
+}
+
+/* Viste */
+function board(){
+ const s=st(),o=S.status==='rebook'?opt():null,d=D();
+ const code=o?o.code:F.code;
+ let dep,arr;
+ if(o){dep=`<span class="tm">${esc(o.dep)}</span>`;arr=`<span class="tm">${esc(o.arr)}</span>`}
+ else if(S.status==='cancel'){dep=`<span class="tm"><s>${hm(F.dep)}</s></span>`;arr=`<span class="tm"><s>${hm(F.arr)}</s></span>`}
+ else if(d){dep=`<span class="tm"><s>${hm(F.dep)}</s>${hm(F.dep+d)}</span>`;arr=`<span class="tm"><s>${hm(F.arr)}</s>${hm(F.arr+d)}</span>`}
+ else{dep=`<span class="tm">${hm(F.dep)}</span>`;arr=`<span class="tm">${hm(F.arr)}</span>`}
+ const pos=S.moment==='arrivo'?94:6;
+ let gate;
+ if(S.status==='cancel'||(o&&o.id!=='sk1548'))gate=`<div><span class="sm">Gate</span><div class="gate">—</div></div>`;
+ else if(S.moment==="arrivo")gate=S.set.stiva?`<div><span class="sm">Nastro bagagli</span><div class="gate">${S.bag==="missing"?"—":"5"}</div></div>`:`<div><span class="sm">Terminal</span><div class="gate">1</div></div>`;
+ else if(o||!S.gate)gate=`<div><span class="sm">Gate probabile</span><div class="gate zone">Zona B</div></div>`;
+ else gate=`<div><span class="sm">Gate</span><div class="gate">${esc(S.gate)}</div></div>`;
+ const info=S.status==='cancel'||(o&&o.id!=='sk1548')?`<div><span class="sm">Posto</span><b>${esc(S.seat)}</b></div><div><span class="sm">Gruppo</span><b>${F.group}</b></div><div><span class="sm">Terminal</span><b>1</b></div>`
+  :o?`<div><span class="sm">Imbarco</span><b>14:50</b></div><div><span class="sm">Gruppo</span><b>${F.group}</b></div><div><span class="sm">Posto</span><b>${esc(S.seat)}</b></div>`
+  :S.moment==='arrivo'?`<div><span class="sm">Atterrato</span><b>${hm(F.arr+D()-4)}</b></div><div><span class="sm">Uscita</span><b>B</b></div><div><span class="sm">Posto</span><b>${esc(S.seat)}</b></div>`
+  :`<div><span class="sm">A piedi</span><b>${S.gate?walk()+' min':'—'}</b></div><div><span class="sm">Imbarco</span><b>${hm(boardAt())}</b></div><div><span class="sm">Chiude</span><b>${hm(F.close+d)}</b></div>`;
+ return `<section class="board" id="v-board" aria-label="Il tuo volo">
+ <div class="b1"><div><div class="code">${esc(code)}</div><div class="sm">${F.air} · posto ${esc(S.seat)} · gruppo ${F.group}</div></div><span class="pill ${s.cls}">${esc(s.lab)}</span></div>
+ <div class="b2"><div><div class="ap">${o&&o.id==='au233'?'LIN':F.fromC}</div><div class="sm">${o&&o.id==='au233'?'Linate':'Malpensa T1'}</div>${dep}</div><div class="path" aria-hidden="true">${S.status==='cancel'?'':`<span style="position:absolute;left:${pos}%;top:0;bottom:0">${I.plane}</span>`}</div><div class="r"><div class="ap">${F.toC}</div><div class="sm">Barcellona</div>${arr}</div></div>
+ <div class="b3">${gate}<div class="b3r">${info}</div></div>
+ <p class="why">${esc(s.why)}</p></section>`;
+}
+
+function adesso(){
+ const g=S.gate||'zona B';
+ if(S.status==='cancel')return{t:'Il volo è cancellato. Scegli il piano B qui sopra: non serve fare la fila al banco.',s:'Intanto ti spettano pasto e bevande: il voucher da 12 € è già qui.',a:'cibo'};
+ if(S.status==='rebook'){const o=opt();return{t:o.conf,s:o.id==='sk1548'?'L’imbarco inizia verso le 14:50: fino ad allora sei libero. Ti avvisiamo noi.':o.id==='domani'?'La navetta per l’hotel parte alle 18:00 dall’uscita 6.':'',a:o.id==='sk1548'?'condividi':'diritti'}}
+ if(S.status==='risk')return{t:'Il volo potrebbe essere cancellato. Il piano B è già pronto qui sotto.',s:'Puoi bloccare gratis un posto sul volo delle 15:30 senza perdere il tuo.',a:'pianob'};
+ switch(S.moment){
+  case 'prima':return{t:`Domani esci di casa alle ${hm(leave().t)}.`,s:`${ORIG[S.origin].n}. Stasera controlla trolley e liquidi.`,a:'trolley'};
+  case 'verso':return{t:`Al Terminal 1 vai al varco 2: adesso ci sono ${queueMin()} minuti di coda.`,s:S.queue==='lunga'?'Coda più lunga del solito: vai dritto ai controlli.':`Hai tempo: passa i controlli entro le ${hm(stayUntil())}.`,a:'controlli'};
+  case 'aeroporto':return{t:`Passa i controlli entro le ${hm(stayUntil())}. Al varco 2 ci sono ${queueMin()} minuti di coda.`,s:'Qui liquidi fino a 2 litri e computer restano nello zaino.',a:'controlli'};
+  case 'gate':
+   if(S.board>=6)return{t:`Il gate chiude alle ${hm(F.close+D())}. Vai subito al gate ${g}.`};
+   if(S.board>=F.group)return{t:`Tocca al tuo gruppo. Vai al gate ${g}.`,s:S.bus?'Si sale tutti sullo stesso bus: non serve correre.':'Tieni aperta la carta d’imbarco.'};
+   if(S.board===F.group-1)return{t:`Il tuo gruppo sale tra circa 5 minuti. Avvicinati al gate ${g}.`,s:`${walk()} min a piedi.`};
+   return{t:`Puoi restare dove sei fino alle ${hm(stayUntil())}.`,s:`Il gruppo ${F.group} sale verso le ${hm(groupAt())}. Ti avvisiamo noi 5 minuti prima.`,a:'servizi'};
+  case 'arrivo':
+   if(S.set.stiva&&S.bag==='missing')return{t:'La tua valigia non è su questo volo.',s:'Fai la denuncia da qui, senza coda: te la portano a casa o in hotel.',a:'bagaglio'};
+   if(S.set.stiva)return{t:'La tua valigia arriva al nastro 5 tra circa 6 minuti.',s:'Il nastro è a 3 minuti a piedi: segui “ritiro bagagli”.',a:'bagaglio'};
+   return{t:'Hai solo il bagaglio a mano: puoi uscire.',s:'Chi ti aspetta sa già che sei atterrato.',a:'condividi'};
+ }
+}
+function nowCard(){const n=adesso();return `<section class="now" id="v-now" aria-live="polite"><div class="nowh">${I.arrow}<span>Adesso</span></div><p class="nowt">${esc(n.t)}</p>${n.s?`<p class="nows">${esc(n.s)}</p>`:''}${n.a&&ACT[n.a]?`<button class="nowb" data-act="do" data-arg="${n.a}">${esc(ACT[n.a].l)}</button>`:''}</section>`}
+
+function gateBanner(){const until=stayUntil(),m=until-nowMin(),ok=m>=5||!['aeroporto','gate'].includes(S.moment);return `<section class="gban ${ok?'':'urg'}" role="alert"><div><span class="sm" style="color:#cfd0cc">Gate cambiato</span><div class="g2"><s>${esc(S.prevGate)}</s> → <b>${esc(S.gate)}</b></div></div><span class="pill ${ok?'ok':'bad'}">${ok?'Hai tempo':'Muoviti ora'}</span><div class="g3">${walk()} min a piedi${ok&&['aeroporto','gate'].includes(S.moment)?` · avviati entro le ${hm(until)}`:''}</div></section>`}
+
+function boardingCard(){
+ const b=S.board,G=F.group;
+ const cells=[1,2,3,4,5].map(g=>`<span class="g ${g<b||b>=6?'done':g===b?'cur':''} ${g===G?'mine':''}">${g===G?'Tu · ':''}${g}</span>`).join('');
+ const txt=b===0?`Non è ancora iniziato. Inizia alle ${hm(boardAt())}, il gruppo ${G} sale verso le ${hm(groupAt())}.`:b>=6?`Sono saliti tutti i gruppi. Il gate chiude alle ${hm(F.close+D())}.`:`Sta salendo il gruppo ${b}.${b<G?` Il tuo è il ${G}: resta seduto, ti chiamiamo noi.`:''}`;
+ return `<section class="card" id="v-imbarco"><div class="row"><h3>Imbarco</h3><span class="sm">${b?Math.min(5,b>=6?5:b-1)+' gruppi su 5 a bordo':'Gruppi da 1 a 5'}</span></div><div class="groups">${cells}</div><p>${txt}</p>${S.bus?`<p class="bus">${I.bus}<span>Imbarco con bus: si sale tutti sullo stesso bus, mettersi in fila per primi non serve.</span></p>`:''}<label class="chk"><input type="checkbox" id="cNotify" ${S.notify?'checked':''}>Avvisami 5 minuti prima del mio gruppo</label></section>`;
+}
+
+function rrow(lab,txt,frac,on,act){return `<div class="rr"><div class="row"><b>${esc(lab)}</b><span class="tag ${on?'on':''}">${on?'Ti spetta':'Non ancora'}</span></div><div class="bar"><i class="${on?'full':''}" style="width:${Math.round(Math.min(1,frac)*100)}%"></i></div><span class="sm">${esc(txt)}</span>${act&&ACT[act]?`<div style="margin-top:.5rem"><button class="btn2" data-act="do" data-arg="${act}">${esc(ACT[act].l)}</button></div>`:''}</div>`}
+function rightsCard(){
+ if(S.status==='cancel')return `<section class="card" id="d-ritardo"><h3>I tuoi diritti adesso</h3>${rrow('Pasto e bevande','Il voucher da 12 € è già nell’app: lo usi per ordinare e ritirare vicino al gate.',1,true,'cibo')}${rrow('Risarcimento di 250 €','La cancellazione è stata annunciata oggi e un guasto di solito non conta come causa straordinaria. Il modulo è già compilato.',1,true)}${rrow('Rimborso o volo alternativo','Scegli tu nel piano B, senza fila al banco.',1,true,'pianob')}<p class="note">Regolamento UE 261/2004, voli fino a 1.500 km. Non sostituisce un parere legale.</p></section>`;
+ const d=S.delay;
+ const rows=[
+  ['Pasto e bevande',120,d>=120?'Ti spettano adesso: il voucher da 12 € è già nell’app.':`Scattano se parti con 2 ore di ritardo, cioè dopo le ${hm(F.dep+120)}. Mancano ${120-d} min.`,d>=120?'cibo':null],
+  ['Risarcimento di 250 €',180,d>=180?'Ti spetta se atterri con 3 ore o più di ritardo e la causa non è straordinaria.':`Conta l’orario di arrivo, non di partenza: ti spetta se atterri dopo le ${hm(F.arr+180)}. Mancano ${180-d} min.`,null],
+  ['Rinunciare e avere il rimborso',300,d>=300?'Puoi rinunciare al volo e avere indietro il biglietto.':`Da 5 ore di ritardo puoi rinunciare al volo e farti rimborsare il biglietto.`,null]
+ ];
+ return `<section class="card" id="d-ritardo"><div class="row"><h3>I tuoi diritti, mentre aspetti</h3><span class="sm">${dur(d)} di ritardo</span></div>${rows.map(r=>rrow(r[0],r[2],d/r[1],d>=r[1],r[3])).join('')}<p class="note">Regolamento UE 261/2004, voli fino a 1.500 km. Il risarcimento non spetta per cause straordinarie come meteo o scioperi del controllo di volo. Non sostituisce un parere legale.</p></section>`;
+}
+
+const payTag=o=>`<span class="ptag ${o.pay}">${esc(o.tag)}</span>`;
+const HOW='Con Skyla il cambio è automatico, la carta d’imbarco si aggiorna da sola e non paghi niente. Con un’altra compagnia il biglietto nuovo lo compri tu e Skyla ti rimborsa quello vecchio entro 7 giorni, non quello nuovo. Il risarcimento di 250 € resta, qualunque cosa scegli.';
+function planB(c){
+ if(c)return `<section class="card" id="v-pianob"><h3>Piano B</h3><p class="sm">Scegli da qui, senza fare la fila al banco.</p><div class="opts">${OPT.map(o=>`<label class="opt ${S.pick===o.id?'on':''}"><input type="radio" name="opt" value="${o.id}" ${S.pick===o.id?'checked':''}><span>${payTag(o)}<b>${esc(o.t)}</b><span class="od">${esc(o.d)}</span>${o.n?`<span class="od">${esc(o.n)}</span>`:''}</span></label>`).join('')}</div><details class="how"><summary>Come funziona il cambio di volo</summary><p>${esc(HOW)}</p></details><button class="btn1" data-act="confirmPlan" ${S.pick?'':'disabled'}>Conferma la scelta</button>
+ <div class="bsum"><b>Ti spetta in ogni caso</b><ul class="incl"><li>${I.check}<span>Pasto e bevande, il voucher da 12 € è già qui</span></li><li>${I.check}<span>Risarcimento di 250 €, il modulo è già compilato</span></li><li>${I.check}<span>Hotel e cena se parti domani</span></li></ul><button class="btn2" data-act="do" data-arg="diritti">Vedi tutti i tuoi diritti</button></div></section>`;
+ return `<section class="card" id="v-pianob"><h3>Piano B, se viene cancellato</h3><p>Puoi bloccare gratis un posto sul SK 1548 delle 15:30. Se il tuo volo parte, il blocco si annulla da solo.</p>${S.hold?`<p class="okline">${I.check}<span>Posto bloccato sul SK 1548 fino alle 11:30.</span></p>`:`<button class="btn1" data-act="hold">Blocca il posto, gratis</button>`}<details style="margin-top:.5rem"><summary>Le altre alternative</summary><ul class="plain">${OPT.slice(1).map(o=>`<li>${payTag(o)} <b>${esc(o.t)}.</b> ${esc(o.d)}</li>`).join('')}</ul><p class="sm">${esc(HOW)}</p></details></section>`;
+}
+
+function chips(){
+ const c=[];
+ if(S.status==='cancel'||S.status==='risk')c.push('Che alternative ho?');
+ if(S.delay>0||S.status==='cancel')c.push('Cosa mi spetta?');
+ if(S.prevGate&&['ok','delay'].includes(S.status))c.push('Dov’è il nuovo gate?');
+ const by={prima:['Il mio trolley passa?','Posso portare il profumo?','A che ora esco di casa?','Qual è il posto con più spazio?'],verso:['Quanta coda c’è ai controlli?','Devo togliere il computer dallo zaino?','Dove lascio la valigia?'],aeroporto:['Dove riempio la borraccia?','Quanto tempo ho prima del gate?','Devo togliere il computer dallo zaino?'],gate:['Quando tocca al mio gruppo?','Dove trovo una presa?','Dove posso mangiare?'],arrivo:['Dove arriva la mia valigia?','La mia valigia non c’è, cosa faccio?']};
+ return [...new Set(c.concat(by[S.moment]))];
+}
+function askBlock(){return `<section class="askb"><p style="font-weight:700;margin:0">Domande veloci</p><div class="chips">${chips().slice(0,3).map(q=>`<button data-act="ask" data-arg="${esc(q)}">${esc(q)}</button>`).join('')}</div></section>`}
+const shareCard=()=>`<section class="card"><div class="row"><div><h3>Fai seguire il viaggio</h3><p class="sm" style="margin:.3rem 0 0">Chi ti aspetta vede stato e arrivo dal browser, senza app.</p></div><button class="btn2" data-act="share">Condividi</button></div></section>`;
+const helpPromo=()=>`<section class="card"><h3>Ti serve una mano?</h3><p class="sm">L’assistenza in aeroporto è gratuita e si chiede anche il giorno stesso. Bastano due tocchi.</p><button class="btn2" data-act="do" data-arg="aiuto">Chiedi aiuto</button></section>`;
+const foot=()=>`<p class="foot">Prototipo · dati del volo simulati</p>`;
+const sec=(id,t,p)=>`<div class="sec" id="${id}"><h2>${t}</h2>${p?`<p>${p}</p>`:''}</div>`;
+
+function vVolo(){
+ let h='';
+ if(S.prevGate&&S.gate&&['ok','delay'].includes(S.status)&&S.moment!=='arrivo')h+=gateBanner();
+ if(S.status==='cancel')h+=planB(true);
+ h+=board()+nowCard();
+ if(S.status==='risk')h+=planB(false);
+ if(['aeroporto','gate'].includes(S.moment)&&['ok','delay','risk'].includes(S.status))h+=boardingCard();
+ if(S.moment==='arrivo'&&S.set.stiva&&S.status!=='cancel')h+=holdCard();
+ if((S.delay>0&&['delay','risk'].includes(S.status))||S.status==='cancel')h+=rightsCard();
+ h+=askBlock();
+ if(S.set.help)h+=helpPromo();
+ return h+shareCard()+foot();
+}
+
+/* Prepara */
+function bagCheck(){const b=S.bagForm,L=LIM[b.type];const a=[b.l,b.w,b.h].map(x=>Number(x)||0).sort((x,y)=>y-x),l=[...L.d].sort((x,y)=>y-x);const over=a.map((v,i)=>v-l[i]);const worst=Math.max(...over);let ok=worst<=0,why='';if(!ok){const i=over.indexOf(worst);why=`${worst} cm di troppo sul lato da ${a[i]} cm (massimo ${l[i]})`}if(L.kg&&Number(b.kg)>L.kg){ok=false;const x=Math.round((Number(b.kg)-L.kg)*10)/10;why=(why?why+' e ':'')+`${String(x).replace('.',',')} kg di troppo`}return{ok,why,L}}
+function bagVerdict(){
+ const r=bagCheck(),b=S.bagForm;
+ let h=`<div class="verdict ${r.ok?'ok':'bad'}" role="status"><b>${r.ok?'Passa':'Non passa'}</b><span>${r.ok?`Rientra nel limite di ${r.L.d.join(' × ')} cm${r.L.kg?` e ${r.L.kg} kg`:''}.`:esc(r.why)+'.'}</span></div>`;
+ if(b.type==='trolley'&&!trolleyOk())h+=`<p>Il trolley in cabina non è incluso nella tua tariffa Base.</p><div class="cmp"><div><span class="sm">Aggiungilo adesso</span><b>22 €</b></div><div><span class="sm">Se lo scoprono al gate</span><b class="badt">fino a 75 €</b></div></div><button class="btn1" data-act="prio">Aggiungi Priority a 22 €</button>`;
+ if(b.type==='trolley'&&trolleyOk())h+=`<p class="okline">${I.check}<span>Con la tariffa ${FARES[S.fare].n} il trolley in cabina è incluso, insieme alla borsa sotto il sedile.</span></p>`;
+ if(!r.ok)h+=`<p class="sm">${b.type==='sotto'?'Se non entra sotto il sedile, al gate lo mandano in stiva a pagamento. Meglio una borsa più piccola.':'Se non entra nel misuratore del gate va in stiva a pagamento. Prova a togliere qualcosa dalle tasche esterne.'}</p>`;
+ return h;
+}
+function liqRows(){return ITEMS.map(it=>{const on=!!S.items[it.id],a=it.ml<=2000,r=it.ml<=100;return `<label class="it"><input type="checkbox" data-item="${it.id}" ${on?'checked':''}><span>${esc(it.n)} <span class="sm">${it.ml} ml</span></span><span class="yn ${a?'y':'n'}">Andata ${a?'sì':'no'}</span><span class="yn ${r?'y':'n'}">Ritorno ${r?'sì':'no'}</span></label>`}).join('')}
+function liqSum(){
+ const sel=ITEMS.filter(i=>S.items[i.id]);const no=sel.filter(i=>i.ml>100&&i.id!=='borraccia');const bor=sel.some(i=>i.id==='borraccia');
+ let t=no.length?`Al ritorno non passano: ${no.map(i=>i.n.toLowerCase()).join(', ')}. Mettili nel bagaglio da stiva oppure comprali a Barcellona.`:'Tutto quello che hai scelto passa sia all’andata sia al ritorno.';
+ if(bor)t+=' La borraccia portala vuota: la riempi gratis alla fontanella dopo i controlli.';
+ const ml=Number(S.ml);if(ml>0)t+=` Il tuo flacone da ${ml} ml: andata ${ml<=2000?'sì':'no'}, ritorno ${ml<=100?'sì':'no'}.`;
+ return t;
+}
+function seatMap(){const L=['A','B','C','','D','E','F'];let h='';for(const s of L)for(let r=1;r<=30;r++){if(!s){h+=`<span class="st ai"></span>`;continue}const id=r+s;const c=id===S.seat?'me':[1,12,13].includes(r)?'x':[11,30].includes(r)?'av':'';h+=`<span class="st ${c}"></span>`}return h}
+function vPrepara(){
+ const b=S.bagForm,L=leave(),mx=Math.max(...L.parts.map(p=>p[1]));
+ return `<div class="subnav">${[['p-trolley','Trolley'],['p-liquidi','Liquidi'],['p-uscire','Quando uscire'],['p-posto','Posto']].map(x=>`<button data-act="jump" data-arg="${x[0]}">${x[1]}</button>`).join('')}</div>
+ ${sec('p-trolley','Il trolley passa?','Controllato sul tuo biglietto, con le regole di Skyla.')}
+ <section class="card"><p style="font-weight:700;margin:0">La tua tariffa</p><p class="sm" style="margin:.15rem 0 .1rem">Dal biglietto leggiamo Base. Se non è giusta, cambiala qui.</p><div class="seg seg3" role="group" aria-label="La tua tariffa">${Object.entries(FARES).map(([k,f])=>`<button data-act="fare" data-arg="${k}" aria-pressed="${S.fare===k}">${f.n}</button>`).join('')}</div>
+ <ul class="incl">${FARES[S.fare].inc.map(x=>`<li>${I.check}<span>${esc(x)}</span></li>`).join('')}</ul></section>
+ <section class="card"><div class="seg" role="group" aria-label="Tipo di bagaglio"><button data-act="bagType" data-arg="sotto" aria-pressed="${b.type==='sotto'}">Borsa sotto il sedile</button><button data-act="bagType" data-arg="trolley" aria-pressed="${b.type==='trolley'}">Trolley in cabina</button></div>
+ <p class="sm" style="margin:.2rem 0 .5rem">Limite: ${LIM[b.type].d.join(' × ')} cm${LIM[b.type].kg?`, ${LIM[b.type].kg} kg`:''}. Misura la valigia piena, con ruote e maniglie.</p>
+ <div class="dims"><label>Altezza<input class="in" type="number" inputmode="numeric" min="0" data-bag="l" id="bL" value="${esc(b.l)}"></label><label>Larghezza<input class="in" type="number" inputmode="numeric" min="0" data-bag="w" id="bW" value="${esc(b.w)}"></label><label>Profondità<input class="in" type="number" inputmode="numeric" min="0" data-bag="h" id="bH" value="${esc(b.h)}"></label><label>Peso kg<input class="in" type="number" inputmode="decimal" min="0" step="0.5" data-bag="kg" id="bKg" value="${esc(b.kg)}"></label></div>
+ <button class="btn2" data-act="camera" style="margin-top:.6rem;width:100%">Misura con la fotocamera</button>
+ <div id="bagV">${bagVerdict()}</div>
+ <p class="note">Dalla metà del 2027 le nuove regole UE includeranno nel prezzo un trolley fino a 100 cm in totale e 7 kg.</p></section>
+ ${sec('p-liquidi','Liquidi, andata e ritorno','Le regole cambiano da un aeroporto all’altro. Controlliamo tutte e due le tratte.')}
+ <section class="card"><div class="legs"><div class="leg"><span class="sm">Andata · Malpensa T1, oggi</span><b>Fino a 2 litri</b><span class="sm">Per contenitore. Restano nello zaino ai controlli.</span></div><div class="leg"><span class="sm">Ritorno · Barcellona, 15 dicembre</span><b>100 ml</b><span class="sm">Per contenitore, in una busta da 1 litro. Barcellona non ha ancora confermato i 2 litri.</span></div></div>
+ <p style="font-weight:700;margin:.8rem 0 .2rem">Cosa porti?</p><div class="items">${liqRows()}</div>
+ <div class="field"><label for="cMl">Un altro flacone? Scrivi i ml</label><input class="in" id="cMl" type="number" inputmode="numeric" min="0" placeholder="Per esempio 120" value="${esc(S.ml)}"></div>
+ <p id="liqSum" role="status">${esc(liqSum())}</p><button class="btn2" data-act="do" data-arg="acqua">Trova la fontanella</button></section>
+ ${sec('p-uscire','A che ora esco di casa','Contiamo viaggio, coda ai controlli di adesso e minuti a piedi fino al gate.')}
+ <section class="card"><div class="field"><label for="selO">Da dove parti</label><select class="in" id="selO">${Object.entries(ORIG).map(([k,o])=>`<option value="${k}" ${S.origin===k?'selected':''}>${esc(o.n)} · ${o.m} min</option>`).join('')}</select></div>
+ <label class="chk"><input type="checkbox" data-set="stiva" ${S.set.stiva?'checked':''}>Ho un bagaglio da stiva</label>
+ <div class="row" style="align-items:flex-end;margin-top:.4rem"><div><span class="sm">Esci di casa alle</span><div class="big">${hm(L.t)}</div></div><span class="sm" style="text-align:right">Al gate alle ${hm(boardAt())},<br>quando inizia l’imbarco</span></div>
+ <div class="parts">${L.parts.map(p=>`<div class="part"><div>${esc(p[0])}<div class="pb" style="width:${Math.round(p[1]/mx*100)}%"></div></div><b>${p[1]} min</b></div>`).join('')}</div>
+ <p class="note">Se la coda ai controlli cambia, ti mandiamo un nuovo orario.</p></section>
+ ${sec('p-posto','Il posto con più spazio','Sul tuo aereo, un Airbus A320 da 180 posti.')}
+ <section class="card"><div class="plane" aria-label="Mappa dei posti, vista dall’alto con il muso a sinistra">${seatMap()}</div>
+ <div class="leg2"><span><i style="background:var(--blue)"></i>Il tuo posto ${esc(S.seat)}</span><span><i style="background:var(--ok)"></i>Più spazio</span><span><i style="background:light-dark(#f2b6b6,#6b2a2c)"></i>Da evitare</span></div>
+ <div style="margin-top:.6rem"><div class="seatopt"><div><b>Fila 1</b><br><span class="sm">Più spazio davanti, scendi per primo.</span></div><button class="btn2" data-act="seat" data-arg="1C">1C · 18 €</button></div>
+ <div class="seatopt"><div><b>File 12 e 13, uscite di emergenza</b><br><span class="sm">Circa 10 cm in più per le gambe. Niente bambini, borse nella cappelliera.</span></div><button class="btn2" data-act="seat" data-arg="12A">12A · 15 €</button></div>
+ <div class="seatopt"><div><b>Da evitare</b><br><span class="sm">Fila 11: lo schienale non si reclina. Fila 30: accanto ai bagni.</span></div></div></div>
+ <p class="note">Dal 2027 i bambini siederanno gratis accanto ai genitori, con le nuove regole UE.</p></section>${foot()}`;
+}
+
+/* Aeroporto */
+function tempoCard(){
+ let body;
+ if(S.status==='cancel')body=`<p>Il volo è cancellato: scegli il piano B nella pagina Volo.</p>`;
+ else if(S.status==='rebook')body=`<p>${esc(opt().conf)}</p>`;
+ else if(['prima','verso'].includes(S.moment))body=`<p>Non sei ancora in aeroporto. Esci di casa alle <b>${hm(leave().t)}</b>.</p><button class="btn2" data-act="do" data-arg="uscire">Vedi il calcolo</button>`;
+ else if(S.moment==='arrivo')body=`<p>Sei arrivato a Barcellona. ${S.set.stiva?'La tua valigia arriva al nastro 5.':'Puoi uscire.'}</p>`;
+ else{const u=stayUntil(),left=u-nowMin();body=`<span class="sm">Puoi restare dove sei fino alle</span><div class="big">${hm(u)}</div><p style="margin:.3rem 0 0"><b>${left>0?'Ancora '+dur(left):'Avviati adesso'}</b></p><div class="parts"><div class="part"><div>Il gruppo ${F.group} sale alle</div><b>${hm(groupAt())}</b></div>${beforeSec()?`<div class="part"><div>Coda ai controlli</div><b>${queueMin()} min</b></div>`:''}<div class="part"><div>A piedi fino al gate ${esc(S.gate||'')}</div><b>${walk()} min</b></div><div class="part"><div>Margine</div><b>3 min</b></div></div>`}
+ return sec('a-tempo','Tempo utile','Quanto puoi restare dove sei, per lavorare, mangiare o riposare.')+`<section class="card">${body}</section>`;
+}
+function secCard(){
+ const L=S.queue==='lunga'?[['Varco 1',41],['Varco 2',32],['Fast track · 9 €',6]]:[['Varco 1',18],['Varco 2',9],['Fast track · 9 €',3]];const mx=Math.max(...L.map(x=>x[1]));
+ const slots=[nowMin()+10,nowMin()+20,nowMin()+30].map(x=>Math.ceil(x/10)*10);
+ return sec('a-controlli','Controlli di sicurezza','Coda di adesso, Malpensa Terminal 1.')+`<section class="card"><div class="lanes">${L.map((x,i)=>`<div class="lane ${i===1?'best':''}"><span>${esc(x[0])}</span><div class="lb" style="width:${Math.round(x[1]/mx*100)}%"></div><b>${x[1]} min</b></div>`).join('')}</div>
+ <p class="sm">Il varco 2 è il più veloce tra quelli gratuiti.</p>
+ <p style="font-weight:700;margin:.9rem 0 .2rem">Prima di metterti in fila</p><ul class="plain"><li>Liquidi fino a 2 litri e computer restano nello zaino: qui ci sono gli scanner nuovi.</li><li>Togli giacca, cintura e oggetti di metallo.</li><li>Tieni pronta la carta d’imbarco sul telefono.</li></ul>
+ <p style="font-weight:700;margin:.9rem 0 .2rem">Prenota l’orario ai controlli</p><p class="sm" style="margin:0">Gratis. Ti presenti all’orario scelto ed entri da un ingresso dedicato.</p>
+ ${S.slot?`<p class="okline" style="margin-top:.6rem">${I.check}<span>Prenotato alle ${hm(S.slot)}, ingresso dedicato accanto al varco 2.</span></p>`:beforeSec()&&S.moment!=='prima'?`<div class="slots">${slots.map(x=>`<button data-act="slot" data-arg="${x}">${hm(x)}</button>`).join('')}</div>`:`<p class="sm">${S.moment==='prima'?'Le prenotazioni aprono domattina alle 6:00.':'Hai già passato i controlli.'}</p>`}</section>`;
+}
+function servCard(){
+ const v=(S.voucher||S.status==='cancel')&&!S.order;
+ const list=SVC[S.filter].map((s,i)=>`<div class="svc"><div><b>${esc(s.n)}</b><br><span class="sm">${esc(s.w)}</span></div><span class="mins">${s.p?String(s.p.toFixed(2)).replace('.',',')+' €':s.m+' min'}</span>${s.p?`<button class="btn2" data-act="order" data-arg="${i}">Ordina, pronto in 12 min</button>`:''}</div>`).join('');
+ return sec('a-servizi','Mappa dei servizi','Minuti a piedi da te. Acqua gratis, prese, posti tranquilli e cibo da ritirare al gate.')+`<section class="card">${v?`<p class="okline">${I.check}<span>Hai un voucher pasto da 12 € per il ritardo: si usa qui sotto.</span></p>`:''}${S.order?`<p class="okline">${I.check}<span>${esc(S.order.n)}: pronto alle ${hm(S.order.at)} sullo scaffale del gate ${esc(S.gate||'B12')}.${S.order.v?' Pagato con il voucher.':''}</span></p>`:''}<div class="filt" role="group" aria-label="Filtra i servizi">${FILT.map(f=>`<button data-act="filter" data-arg="${f[0]}" aria-pressed="${S.filter===f[0]}">${f[1]}</button>`).join('')}</div>${list}<p class="note">Mappa di esempio per il prototipo.</p></section>`;
+}
+function helpCard(){
+ let b;
+ if(S.helpStep===0)b=`<p>Che aiuto ti serve? L’assistenza è gratuita, per chiunque ne abbia bisogno.</p><div class="kinds">${KINDS.map(k=>`<button data-act="kind" data-arg="${esc(k)}" aria-pressed="${S.kind===k}">${esc(k)}</button>`).join('')}</div>${S.kind?`<div class="field"><label for="selW">Dove sei</label><select class="in" id="selW"><option>${beforeSec()?'Varchi di sicurezza, Terminal 1':'Zona gate B'}</option><option>Ingresso Terminal 1</option><option>Banchi check-in</option></select></div><button class="btn1" data-act="helpSend">Chiedi aiuto</button>`:''}`;
+ else{const done=n=>S.helpStep>=n?'done':'';b=`<p><b>${esc(S.kind)}</b></p><ol class="steps"><li class="${done(1)}"><i>${I.check}</i><span>Richiesta inviata al banco assistenza</span></li><li class="${done(2)}"><i>${I.check}</i><span>Assistente assegnata: Marta</span></li><li class="${done(3)}"><i>${I.check}</i><span>${S.helpStep>=3?'In arrivo da te, circa 4 minuti':'In arrivo da te'}</span></li><li class="${done(4)}"><i>${I.check}</i><span>Ti accompagna fino al gate ${esc(S.gate||'B12')}</span></li></ol><button class="btn2" data-act="helpCancel" style="margin-top:.6rem">Annulla la richiesta</button>`}
+ return sec('a-aiuto','Chiedi aiuto','Sedia a rotelle, prima volta in aereo, bambini piccoli o solo un po’ di ansia.')+`<section class="card">${b}</section>`;
+}
+const vAeroporto=()=>tempoCard()+secCard()+servCard()+helpCard()+foot();
+
+/* Aiuto e diritti */
+function holdCard(){
+ if(!S.set.stiva)return `<section class="card" id="d-bagaglio"><h3>Bagaglio da stiva</h3><p class="sm">Se hai un bagaglio da stiva attivalo: ti diciamo quando arriva al nastro, o se non è sul tuo aereo, prima di aspettare.</p><label class="chk"><input type="checkbox" data-set="stiva">Ho un bagaglio da stiva</label></section>`;
+ if(S.moment!=='arrivo')return `<section class="card" id="d-bagaglio"><h3>Bagaglio da stiva</h3><p>Ti avvisiamo quando arriva al nastro. Se non è sul tuo aereo lo sai subito, senza aspettare davanti a un nastro vuoto.</p></section>`;
+ if(S.bag==='missing'){
+  if(S.claim)return `<section class="card" id="d-bagaglio"><h3>Denuncia inviata</h3><p class="okline">${I.check}<span>Pratica BCN SK 48213. La valigia è a Malpensa: parte con il volo di stasera e te la portano domattina.</span></p><p class="sm">Puoi comprare il necessario e chiedere il rimborso: conserva gli scontrini. Per il ritardo hai 21 giorni dalla consegna per il reclamo scritto.</p></section>`;
+  return `<section class="card" id="d-bagaglio"><div class="row"><h3>La tua valigia non è arrivata</h3><span class="pill bad">Non su questo volo</span></div><p>Facciamo la denuncia da qui, senza coda allo sportello.</p><div class="field"><label for="selT">Com’è la valigia</label><select class="in" id="selT">${['Trolley nero rigido','Valigia blu morbida','Borsone','Altro'].map(x=>`<option ${S.claimType===x?'selected':''}>${x}</option>`).join('')}</select></div><div class="field"><label for="inAddr">Dove te la portiamo</label><input class="in" id="inAddr" value="Hotel Arts, Barcellona"></div><button class="btn1" data-act="claim">Invia la denuncia</button></section>`;
+ }
+ return `<section class="card" id="d-bagaglio"><div class="row"><h3>La tua valigia</h3><span class="pill ok">Nastro 5</span></div><ol class="steps"><li class="done"><i>${I.check}</i><span>Caricata a Malpensa</span></li><li class="done"><i>${I.check}</i><span>Scaricata a Barcellona</span></li><li><i></i><span>Sul nastro 5 tra circa 6 minuti</span></li></ol></section>`;
+}
+const LAW=[
+ ['Ritardo','Da 2 ore di ritardo alla partenza: pasti e bevande. Se si parte il giorno dopo: hotel e trasferimento. Se arrivi con 3 ore o più di ritardo: risarcimento di 250 € per i voli fino a 1.500 km, salvo cause straordinarie. Da 5 ore puoi rinunciare e avere il rimborso del biglietto.'],
+ ['Cancellazione','Scegli tu tra rimborso entro 7 giorni e un volo alternativo. Intanto hai diritto a pasti e, se serve, hotel. Se ti avvisano meno di 14 giorni prima spetta anche il risarcimento, salvo cause straordinarie.'],
+ ['Imbarco negato per overbooking','Se resti a terra contro la tua volontà: risarcimento come per la cancellazione, assistenza e scelta tra rimborso e volo alternativo.'],
+ ['Bagaglio in ritardo o rovinato','Fai subito la denuncia, in aeroporto o da qui. Poi il reclamo scritto: entro 21 giorni dalla consegna se è arrivato in ritardo, entro 7 giorni se è rovinato.'],
+ ['Assistenza per chi ha bisogno di aiuto','Per persone con disabilità o mobilità ridotta è gratuita. Conviene chiederla almeno 48 ore prima, ma si può chiedere anche il giorno stesso.'],
+ ['Cosa cambia dal 2027','Con la riforma UE: trolley fino a 7 kg incluso nel prezzo, bambini seduti gratis accanto ai genitori e moduli di rimborso già compilati.']
+];
+function vAiuto(){
+ let h='';
+ if(S.status==='cancel')h+=planB(true)+rightsCard();
+ else if(S.status==='risk')h+=planB(false)+rightsCard();
+ else if(S.status==='rebook')h+=`<section class="card"><h3>Fatto</h3><p class="okline">${I.check}<span>${esc(opt().conf)}</span></p></section>`;
+ else if(S.delay>0)h+=rightsCard();
+ else h+=`<section class="card"><div class="row"><h3>Nessun problema sul tuo volo</h3><span class="pill ok">In orario</span></div><p class="sm">Se qualcosa cambia, qui trovi subito cosa fare e cosa ti spetta.</p></section>`;
+ h+=sec('d-bagaglio-t','Bagaglio','')+holdCard();
+ h+=sec('d-diritti','I tuoi diritti in breve','Valgono per qualsiasi compagnia, sui voli che partono dall’Unione Europea.')+`<section class="card law">${LAW.map((x,i)=>`<details ${i===0?'open':''}><summary>${esc(x[0])}</summary><p>${esc(x[1])}</p></details>`).join('')}<p class="note">Regolamenti UE 261/2004 e 1107/2006, Convenzione di Montreal. Non sostituisce un parere legale.</p></section>`;
+ return h+helpPromo()+foot();
+}
+
+/* Navigazione */
+const TABS=['volo','prepara','aeroporto','aiuto'];
+function render(){
+ if(!S.started)return;
+ const o=S.status==='rebook'?opt():null;
+ $('fcode').textContent=(o&&o.id!=='rimborso'?o.code:F.code)+' · '+(o&&o.id==='au233'?'LIN':'MXP')+' → BCN';
+ $('clock').textContent=clock();
+ const v={volo:vVolo,prepara:vPrepara,aeroporto:vAeroporto,aiuto:vAiuto}[S.tab]||vVolo;
+ $('main').innerHTML=v();
+ for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-current',b.dataset.arg===S.tab?'page':'false');
+ $('guide').classList.toggle('hidden',!S.set.guide);
+ syncDemo();
+}
+function show(){
+ const on=S.started;
+ $('start').classList.toggle('hidden',on);
+ for(const id of ['top','askbar','main','tabs'])$(id).classList.toggle('hidden',!on);
+ $('guide').classList.toggle('hidden',!(on&&S.set.guide));
+ document.documentElement.classList.toggle('big',!!S.set.big);
+ render();syncDemo();
+}
+function go(t,id){
+ const changed=S.tab!==t;if(changed){S.tab=t;try{location.hash=t}catch(e){}}
+ closeSheets();render();if(changed)$('main').scrollTo({top:0,behavior:'instant'});
+ requestAnimationFrame(()=>{const el=id&&$(id);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});else $('main').scrollTo({top:0,behavior:'instant'})});
+}
+function doAct(k){const a=ACT[k];if(!a)return;if(a.share){openSheet('sShare');return}if(a.f)S.filter=a.f;const p=a.go.split(':');go(p[0],p[1])}
+function openSheet(id,focus){
+ closeSheets();const s=$(id);s.hidden=false;
+ if(id==='sShare')fillShare();
+ if(id==='sSettings')for(const i of s.querySelectorAll('[data-set]'))i.checked=!!S.set[i.dataset.set];
+ if(id==='sChat'){drawChat();chatMode();if(focus)setTimeout(()=>$('chatIn').focus(),60)}
+}
+function closeSheets(){for(const s of document.querySelectorAll('.sheet'))s.hidden=true;if(DICT&&listening)DICT.stop().catch(()=>{})}
+function fillShare(){
+ const s=st(),o=S.status==='rebook'?opt():null;
+ const arr=S.status==='cancel'?'Volo cancellato: riceverà il nuovo orario appena scegli il piano B.':o?(o.id==='rimborso'?'Viaggio annullato.':`Arrivo previsto alle ${o.arr} a Barcellona.`):S.moment==='arrivo'?'È atterrato a Barcellona.':`Arrivo previsto alle ${hm(F.arr+D())} a Barcellona El Prat.`;
+ $('sharePrev').innerHTML=`<div class="row"><b>${esc(o&&o.id!=='rimborso'?o.code:F.code)} · Milano → Barcellona</b><span class="pill ${s.cls}">${esc(s.lab)}</span></div><p class="sm" style="margin:.5rem 0 0">${esc(arr)}</p>`;
+}
+function copyLink(b){const v=$('shareLink').value;const done=t=>{b.textContent=t;setTimeout(()=>{b.textContent='Copia'},2000)};const sel=()=>{$('shareLink').select();done('Selezionato')};try{navigator.clipboard.writeText(v).then(()=>done('Copiato'),sel)}catch(e){sel()}}
+
+/* Avvisi */
+let tT=0;
+function notify(title,body,act){
+ const t=$('toast');
+ t.innerHTML=`<span class="mark">${I.arrow}</span><div><div class="th"><b>${esc(title)}</b><span>adesso${S.set.wa?' · anche su WhatsApp':''}</span></div><div>${esc(body)}</div></div>${act&&ACT[act]?`<button class="tbtn" data-act="do" data-arg="${act}">Apri</button>`:''}`;
+ t.hidden=false;t.classList.remove('in');void t.offsetWidth;t.classList.add('in');
+ clearTimeout(tT);tT=setTimeout(()=>{t.hidden=true},7000);
+}
+
+/* Assistenza */
+let hT=0;
+function helpGo(){S.helpStep=1;render();const step=n=>{hT=setTimeout(()=>{if(!S.helpStep)return;S.helpStep=n;render();if(n===3)notify('Assistenza in arrivo','Marta arriva da te tra circa 4 minuti.','aiuto');if(n<4)step(n+1)},n===4?6000:2200)};step(2)}
+
+/* Pannello demo */
+function setDemo(v){S.demo=v;persist();$('demo').hidden=!v;document.body.classList.toggle('demo-on',v);if(v)for(const s of document.querySelectorAll('.sheet'))s.hidden=true}
+function syncDemo(){
+ const on={};on['m:'+S.moment]=1;on['q:'+S.queue]=1;
+ on['s:'+({ok:'ok',delay:S.delay>=120?'d150':'d45',risk:'risk',cancel:'cancel',rebook:'cancel'}[S.status])]=1;
+ on['g:'+(S.gate===null?'none':S.gate==='C3'?'c3':'b12')]=1;
+ if(S.bus)on.bus=1;if(S.set.stiva)on['bag:'+S.bag]=1;
+ for(const b of document.querySelectorAll('[data-demo]'))b.setAttribute('aria-pressed',on[b.dataset.demo]?'true':'false');
+}
+function demo(c){
+ const k=c.split(':')[0],v=c.split(':')[1];
+ const atAir=()=>['aeroporto','gate'].includes(S.moment);
+ if(k==='m'){S.moment=v}
+ else if(k==='s'){
+  S.hold=false;S.pick=null;S.rebook=null;S.voucher=false;
+  if(v==='ok'){S.status='ok';S.delay=0}
+  if(v==='d45'){S.status='delay';S.delay=45;notify('Ritardo previsto di 45 minuti',atAir()?`L’aereo che ti porta è ancora a Bruxelles. Puoi restare dove sei fino alle ${hm(stayUntil())}.`:'L’aereo che ti porta è ancora a Bruxelles. Lo sai prima dell’annuncio ufficiale.')}
+  if(v==='d150'){S.status='delay';S.delay=150;S.voucher=true;notify('Ritardo di 2 ore e 30 minuti','Ora ti spettano pasto e bevande: il voucher da 12 € è già qui.','cibo')}
+  if(v==='risk'){S.status='risk';S.delay=95;notify('Il volo potrebbe essere cancellato','Il piano B è già pronto: puoi bloccare gratis un posto sul volo delle 15:30.','pianob')}
+  if(v==='cancel'){S.status='cancel';S.delay=0;notify('Volo cancellato','Scegli il piano B da qui, senza fila al banco. Ti spettano pasto e risarcimento.','pianob')}
+ }
+ else if(k==='g'){
+  if(v==='none'){S.gate=null;S.prevGate=null}
+  if(v==='b12'){S.gate='B12';S.prevGate=null}
+  if(v==='c3'&&S.gate!=='C3'){S.prevGate=S.gate||'B12';S.gate='C3';const m=stayUntil()-nowMin(),ok=m>=5||!atAir();notify(`Gate cambiato: ${S.prevGate} → C3`,`${walk()} min a piedi. ${ok?(atAir()?'Hai tempo, avviati entro le '+hm(stayUntil())+'.':'Hai tempo.'):'Muoviti ora.'}`)}
+ }
+ else if(k==='b'){
+  if(v==='reset')S.board=0;
+  else{
+   if(S.moment!=='gate')S.moment='gate';
+   S.board=Math.min(6,S.board+1);const g=S.gate||'B12';
+   if(S.notify&&S.board===F.group-1)notify('Il tuo gruppo tra circa 5 minuti',`Sta salendo il gruppo ${S.board}. Avvicinati al gate ${g}.`);
+   else if(S.board===F.group)notify(`Tocca al gruppo ${F.group}`,S.bus?`Vai al gate ${g}: si sale tutti sullo stesso bus, non serve correre.`:`Vai al gate ${g} con la carta d’imbarco aperta.`);
+  }
+ }
+ else if(k==='bus'){S.bus=!S.bus}
+ else if(k==='q'){S.queue=v;if(v==='lunga')notify('Coda lunga ai controlli',['prima','verso'].includes(S.moment)?`32 minuti al varco 2. Nuovo orario: esci alle ${hm(leave().t)}.`:'32 minuti al varco 2. Mettiti in fila adesso.','controlli')}
+ else if(k==='bag'){S.bag=v;S.set.stiva=true;persist();if(S.moment==='arrivo')notify(v==='missing'?'La tua valigia non è su questo volo':'La tua valigia è sul nastro 5',v==='missing'?'Fai la denuncia da qui, senza coda.':'Arriva tra circa 6 minuti.','bagaglio')}
+ else if(k==='reset'){const keep={started:S.started,demo:S.demo,set:S.set,chat:S.chat,tab:S.tab};Object.assign(S,BASE(),keep);$('toast').hidden=true}
+ render();
+}
+
+/* Eventi */
+document.addEventListener('click',e=>{
+ const t=$('toast'),b=e.target.closest('[data-act],[data-demo]');
+ if(t.contains(e.target)&&!(b&&t.contains(b))){t.hidden=true;return}
+ if(!b)return;
+ if(b.dataset.demo){demo(b.dataset.demo);return}
+ const a=b.dataset.act,g=b.dataset.arg;
+ switch(a){
+  case 'tab':go(g);break;
+  case 'jump':{const el=$(g);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});break}
+  case 'do':if(t.contains(b))t.hidden=true;doAct(g);break;
+  case 'chat':openSheet('sChat',true);break;
+  case 'ask':openSheet('sChat');send(g);break;
+  case 'share':openSheet('sShare');break;
+  case 'settings':openSheet('sSettings');break;
+  case 'close':closeSheets();break;
+  case 'copy':copyLink(b);break;
+  case 'speak':speak(+g);break;
+  case 'demoToggle':setDemo(!S.demo);break;
+  case 'restart':S.started=false;persist();closeSheets();show();break;
+  case 'bagType':S.bagForm.type=g;Object.assign(S.bagForm,g==='sotto'?{l:40,w:30,h:22,kg:5}:{l:56,w:40,h:23,kg:8});render();break;
+  case 'camera':notify('Misura con la fotocamera','Nel sito vero inquadri la valigia e le misure si compilano da sole. Nel prototipo scrivile tu.');break;
+  case 'prio':S.fare='priority';render();notify('Priority aggiunto','Hai pagato 22 € online invece di fino a 75 € al gate. Pagamento simulato.');break;
+  case 'fare':S.fare=g;render();break;
+  case 'sendScreen':{const n={volo:'Volo',prepara:'Prepara',aeroporto:'Aeroporto',aiuto:'Aiuto e diritti'}[S.tab];notify('Schermata mandata su WhatsApp',`Chi ti aiuta vede la pagina ${n} come la vedi tu e può guidarti passo passo. Invio simulato.`);break}
+  case 'seat':S.seat=g;render();notify('Posto cambiato',`Ora sei al posto ${g}. Pagamento simulato.`);break;
+  case 'slot':S.slot=+g;render();notify('Orario ai controlli prenotato',`Alle ${hm(+g)}, ingresso dedicato accanto al varco 2.`);break;
+  case 'filter':S.filter=g;render();break;
+  case 'order':{const it=SVC.cibo[+g],v=(S.voucher||S.status==='cancel')&&it.p<=12,at=Math.max(nowMin(),NOW.aeroporto)+12;S.order={n:it.n,at,v};if(v)S.voucher=false;render();notify('Ordine ricevuto',`${it.n}: pronto alle ${hm(at)} sullo scaffale del tuo gate.${v?' Pagato con il voucher.':''}`);break}
+  case 'kind':S.kind=g;render();break;
+  case 'helpSend':helpGo();break;
+  case 'helpCancel':clearTimeout(hT);S.helpStep=0;S.kind=null;render();break;
+  case 'hold':S.hold=true;render();notify('Posto bloccato','SK 1548 delle 15:30, gratis fino alle 11:30. Se il tuo volo parte, si annulla da solo.');break;
+  case 'confirmPlan':if(S.pick){S.rebook=S.pick;S.status='rebook';render();$('main').scrollTop=0;notify('Fatto',opt().conf,'condividi')}break;
+  case 'claim':{const sel=$('selT');if(sel)S.claimType=sel.value;S.claim=1;render();notify('Denuncia inviata','Pratica BCN SK 48213. Ti avvisiamo quando la valigia parte.');break}
+ }
+});
+document.addEventListener('change',e=>{
+ const el=e.target;
+ if(el.dataset.set){const k=el.dataset.set;S.set[k]=el.checked;persist();if(k==='big')document.documentElement.classList.toggle('big',el.checked);for(const i of document.querySelectorAll(`[data-set="${k}"]`))i.checked=el.checked;render();return}
+ if(el.dataset.item){S.items[el.dataset.item]=el.checked;const s=$('liqSum');if(s)s.textContent=liqSum();return}
+ if(el.id==='selO'){S.origin=el.value;render();return}
+ if(el.id==='cNotify'){S.notify=el.checked;return}
+ if(el.name==='opt'){S.pick=el.value;render();return}
+ if(el.id==='selT')S.claimType=el.value;
+});
+document.addEventListener('input',e=>{
+ const el=e.target;
+ if(el.dataset.bag){S.bagForm[el.dataset.bag]=el.value;const v=$('bagV');if(v)v.innerHTML=bagVerdict();return}
+ if(el.id==='cMl'){S.ml=el.value;const s=$('liqSum');if(s)s.textContent=liqSum()}
+});
+document.addEventListener('keydown',e=>{
+ const tag=(e.target.tagName||'').toLowerCase();
+ if(e.key==='Escape'){if([...document.querySelectorAll('.sheet')].some(s=>!s.hidden))closeSheets();else if(S.demo)setDemo(false);return}
+ if((e.key==='d'||e.key==='D')&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!['input','textarea','select'].includes(tag))setDemo(!S.demo);
+});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.includes(h)&&h!==S.tab&&S.started){S.tab=h;closeSheets();render();$('main').scrollTo({top:0,behavior:'instant'})}});
+
+function startTrip(code,scan){
+ S.started=true;persist();S.tab='volo';try{location.hash='volo'}catch(e){}show();
+ const n=String(code||'').replace(/\s/g,'').toUpperCase();
+ if(scan)notify('Carta d’imbarco letta','SK 1542 da Milano Malpensa a Barcellona, posto 22C.');
+ else if(n&&n!=='SK1542')notify('Volo di esempio','Nel prototipo segui il volo SK 1542. Nel sito vero funziona con qualsiasi volo.');
+}
+$('fStart').addEventListener('submit',e=>{e.preventDefault();startTrip($('iFlight').value)});
+$('iScan').addEventListener('change',()=>{if($('iScan').files&&$('iScan').files.length)startTrip('SK 1542',true)});
+
+/* Assistente: AI quando disponibile, altrimenti risposte pronte */
+let AI=null,DICT=null,TTS=null,busy=false,listening=false,base='';
+S.chat=[{who:'bot',text:'Ciao! Chiedimi quello che ti serve per il viaggio: bagaglio, liquidi, gate, ritardi, dove mangiare. Rispondo con i dati del tuo volo.',src:'',act:null}];
+const PROMPT="Sei l'assistente di Gate, un sito che aiuta chi viaggia in aereo, con qualsiasi compagnia e in qualsiasi aeroporto. Rispondi in italiano semplice dando del tu, in massimo 3 frasi brevi, senza elenchi e senza formattazione. Usa solo i DATI DEL VIAGGIO qui sotto: non inventare orari, prezzi, gate, regole o luoghi. Se la risposta non è nei dati, dillo con onestà e consiglia di chiedere al banco della compagnia o all'Info Point dell'aeroporto. Sui rimborsi spiega i diritti indicati nei dati, senza promettere esiti e senza dare consulenza legale. Non chiedere mai documenti, numeri di carte o altri dati personali. Se la domanda non riguarda il viaggio, rispondi in una frase che puoi aiutare solo per il viaggio. Dopo la risposta scrivi un'ultima riga separata con AZIONE: seguito da una sola di queste parole: trolley, liquidi, uscire, posto, controlli, servizi, cibo, acqua, aiuto, diritti, pianob, bagaglio, tempo, condividi, nessuna.";
+function ctx(){
+ const s=st(),o=S.status==='rebook'?opt():null,L=leave(),q=queueMin();
+ return{
+  ora_simulata:S.moment==='prima'?'il giorno prima della partenza, ore 18:00':hm(nowMin()),dove_sei:MOM[S.moment],
+  volo:{numero:o?o.code:F.code,compagnia:'Skyla, compagnia di esempio',da:'Milano Malpensa, Terminal 1',a:'Barcellona El Prat',partenza_prevista:hm(F.dep),partenza_attuale:o?o.dep:S.status==='cancel'?'volo cancellato':hm(F.dep+D()),arrivo:o?o.arr:hm(F.arr+D()),stato:s.lab,motivo:s.why,gate:S.status==='cancel'?'nessuno':S.gate||'non ancora assegnato, probabilmente zona B',gate_precedente:S.prevGate,minuti_a_piedi_fino_al_gate:walk(),inizio_imbarco:hm(boardAt()),chiusura_gate:hm(F.close+D()),tuo_gruppo:F.group,orario_tuo_gruppo:hm(groupAt()),gruppo_che_sta_salendo:S.board?(S.board>=6?'tutti saliti':S.board):'imbarco non iniziato',imbarco_con_bus:S.bus,posto:S.seat,puoi_restare_dove_sei_fino_alle:['aeroporto','gate'].includes(S.moment)?hm(stayUntil()):'non sei ancora in aeroporto'},
+  bagaglio_a_mano:{tariffa:FARES[S.fare].n,incluso_nella_tariffa:FARES[S.fare].inc.join(', '),trolley_in_cabina:trolleyOk()?'incluso, 55 x 40 x 20 cm e 10 kg':'non incluso con Base: 22 euro se aggiungi Priority online adesso, fino a 75 euro se lo scoprono al gate',altre_tariffe:'Priority include borsa sotto il sedile e trolley; Flex include borsa, trolley, stiva 20 kg e cambio volo gratis. La tariffa si cambia nella sezione Prepara',dal_2027:'trolley fino a 100 cm totali e 7 kg incluso nel prezzo, con la riforma UE'},
+  liquidi:{andata_malpensa_T1:'contenitori fino a 2 litri, restano nello zaino ai controlli grazie agli scanner nuovi',ritorno_barcellona_15_dicembre:'considera 100 ml per contenitore in una busta da 1 litro: Barcellona non ha ancora confermato i 2 litri',borraccia:'portala vuota e riempila gratis alla fontanella dopo i controlli, vicino ai bagni della zona B, a 2 minuti dal gate'},
+  controlli:{coda_varco_1:(S.queue==='lunga'?41:18)+' min',coda_varco_2:q+' min',fast_track:'9 euro, '+(S.queue==='lunga'?6:3)+' min',scanner_nuovi:'liquidi fino a 2 litri e computer restano nello zaino; togliere giacca, cintura e oggetti di metallo',prenotazione_orario:'gratis nella sezione Aeroporto, ingresso dedicato accanto al varco 2'},
+  uscire_di_casa:{partenza_da:ORIG[S.origin].n,esci_alle:hm(L.t),calcolo:L.parts.map(p=>p[0]+' '+p[1]+' min').join(', ')},
+  bagaglio_da_stiva:S.set.stiva?{come_lasciarlo:'self bag drop al Terminal 1, circa 10 minuti',arrivo:S.moment==='arrivo'?(S.bag==='missing'?'non è su questo volo: denuncia guidata nella sezione Aiuto e diritti; reclamo scritto entro 21 giorni dalla consegna':'nastro 5, tra circa 6 minuti'):'ti avvisiamo quando arriva al nastro'}:'nessun bagaglio da stiva',
+  posti_con_piu_spazio:'fila 1 a 18 euro e uscite di emergenza nelle file 12 e 13 a 15 euro, circa 10 cm in più, niente bambini; evitare la fila 11 che non si reclina e la 30 vicino ai bagni',
+  servizi_vicini:Object.entries(SVC).map(([k,a])=>k+': '+a.map(x=>x.n+', '+x.w+(x.p?', '+x.p+' euro, pronto in 12 min':'')+', '+x.m+' min a piedi').join('; ')).join(' | '),
+  diritti_UE_261_voli_fino_a_1500_km:{pasto_e_bevande:'da 2 ore di ritardo alla partenza',hotel:'se si parte il giorno dopo',risarcimento_250_euro:'se si arriva con 3 ore o più di ritardo, o per una cancellazione annunciata con meno di 14 giorni, salvo cause straordinarie come meteo o scioperi del controllo di volo',rimborso:'da 5 ore di ritardo, o per cancellazione, entro 7 giorni',voucher_pasto_nell_app:!!(S.voucher||S.status==='cancel')},
+  piano_b:['cancel','risk'].includes(S.status)?OPT.map(x=>x.t+' ('+x.tag+'): '+x.d).join(' | ')+'. '+HOW:'non serve',
+  assistenza:'gratuita per chi ha bisogno di aiuto, anche il giorno stesso: si chiede in due tocchi nella sezione Aeroporto',
+  condividere:'un link che chi ti aspetta apre dal browser senza app; non vede posto né carta d’imbarco'
+ };
+}
+function history(q){
+ const prev=S.chat.slice(1,-2).filter(x=>!x.wait&&x.text).slice(-6).map(x=>({role:x.who==='me'?'user':'assistant',content:x.text}));
+ while(prev.length&&prev[0].role!=='user')prev.shift();
+ const out=[];for(const x of prev){if(out.length&&out[out.length-1].role===x.role)out[out.length-1].content+='\n'+x.content;else out.push(x)}
+ if(out.length&&out[out.length-1].role==='user')out.pop();
+ out.push({role:'user',content:PROMPT+'\n\nDATI DEL VIAGGIO, aggiornati adesso:\n'+JSON.stringify(ctx())+'\n\nDOMANDA: '+q});
+ return out;
+}
+const clean=t=>String(t||'').split(/\n?\s*AZIONE\s*:/i)[0].trim();
+const pickAct=t=>{const x=/AZIONE\s*:\s*([a-z]+)/i.exec(t||'');const k=x&&x[1].toLowerCase();return k&&ACT[k]?k:null};
+const CAN=[
+ {k:['cancell','annull','alternativ','piano b','altro volo'],f:()=>S.status==='cancel'?{t:'Il volo è cancellato. Gratis e con cambio automatico hai il SK 1548 di oggi alle 15:30 o il volo di domani con hotel pagato. AU 233 da Linate alle 13:55 invece lo paghi tu, 164 €, e Skyla ti rimborsa il biglietto vecchio. Oppure rinunci e hai il rimborso entro 7 giorni.',a:'pianob'}:S.status==='risk'?{t:'Il volo non è ancora cancellato, ma il rischio è alto. Puoi bloccare gratis un posto sul SK 1548 delle 15:30: se il tuo volo parte, il blocco si annulla da solo.',a:'pianob'}:{t:'Il tuo volo non è cancellato. Se succede, le alternative compaiono subito in prima pagina e scegli senza fare la fila al banco.',a:'diritti'}},
+ {k:['spett','rimbors','risarc','diritt','voucher','compens','indenni'],f:()=>{
+  if(S.status==='cancel')return{t:'Con la cancellazione ti spettano pasto e bevande, con il voucher da 12 € già nell’app, e a tua scelta il rimborso o un volo alternativo. Dato che un guasto di solito non è una causa straordinaria, ti spetta anche un risarcimento di 250 €.',a:'diritti'};
+  const d=S.status==='rebook'?0:S.delay;
+  if(!d)return{t:'Il volo è in orario, quindi per ora non ti spetta niente. Con 2 ore di ritardo avresti pasto e bevande; se arrivi con 3 ore o più di ritardo, 250 € di risarcimento, salvo cause straordinarie.',a:'diritti'};
+  if(d>=120)return{t:`Con ${dur(d)} di ritardo ti spettano pasto e bevande: il voucher da 12 € è già nell’app. Il risarcimento di 250 € scatta se atterri con 3 ore o più di ritardo, cioè dopo le ${hm(F.arr+180)}.`,a:'cibo'};
+  return{t:`Per ora il ritardo è di ${dur(d)}. Pasto e bevande scattano a 2 ore, cioè se parti dopo le ${hm(F.dep+120)}; il risarcimento di 250 € se atterri dopo le ${hm(F.arr+180)}.`,a:'diritti'}}},
+ {k:['stiva','nastro','valigia non c','valigia persa','bagaglio perso','arriva la mia valigia','lascio la valigia','bag drop','non e arrivata'],f:n=>{
+  if(n.includes('lascio')||n.includes('bag drop'))return{t:'Al Terminal 1 di Malpensa usa il self bag drop: ci vogliono circa 10 minuti. Se hai segnato il bagaglio da stiva, quel tempo è già nell’orario per uscire di casa.',a:'uscire'};
+  if(S.moment!=='arrivo')return{t:'Quando atterri ti diciamo su quale nastro arriva la valigia. Se non è sul tuo aereo lo sai subito, senza aspettare davanti a un nastro vuoto.',a:'bagaglio'};
+  if(S.set.stiva&&S.bag==='missing')return{t:'La tua valigia non è su questo volo. Fai la denuncia da qui, senza coda: te la portano dove sei. Conserva gli scontrini di quello che compri; per il reclamo scritto hai 21 giorni.',a:'bagaglio'};
+  return{t:'La tua valigia arriva al nastro 5 tra circa 6 minuti. Il nastro è a 3 minuti a piedi.',a:'bagaglio'}}},
+ {k:['liquid','profum','crema','borracc','acqua','shampoo',' ml ','litri','bottigl',' gel ','vino','dentifric'],f:n=>(n.includes('borracc')||n.includes('acqua'))?{t:'Porta la borraccia vuota: dopo i controlli c’è una fontanella gratuita vicino ai bagni della zona B, a 2 minuti dal gate. A Malpensa T1 potresti passarla anche piena, ma al ritorno da Barcellona no.',a:'acqua'}:{t:'All’andata da Malpensa T1 puoi portare contenitori fino a 2 litri, e restano nello zaino. Al ritorno da Barcellona considera 100 ml per contenitore: profumo o crema più grandi mettili in stiva o comprali là.',a:'liquidi'}},
+ {k:['controll','coda','security','computer','laptop',' pc ','metall','cintura','in fila'],f:()=>({t:`Al varco 2 ci sono ${queueMin()} minuti di coda, è il più veloce tra quelli gratuiti. A Malpensa T1 ci sono gli scanner nuovi: liquidi fino a 2 litri e computer restano nello zaino.`,a:'controlli'})},
+ {k:['trolley','valigia','bagaglio a mano','zaino','misur','cabina','borsa','tariff','flex','priority'],f:n=>{const r=bagCheck();const said=n.includes('flex')?'flex':n.includes('priority')?'priority':null;if(said&&said!==S.fare)return{t:`Con la tariffa ${FARES[said].n} hai la borsa sotto il sedile e il trolley in cabina da 10 kg, quindi zaino e trolley passano tutti e due. Segna la tariffa in Prepara, così il controllo del trolley usa quella giusta.`,a:'trolley'};return{t:trolleyOk()?`Con la tariffa ${FARES[S.fare].n} hai la borsa sotto il sedile e il trolley in cabina, se sta in 55 x 40 x 20 cm e 10 kg.`:`Con la tariffa Base è inclusa solo una borsa sotto il sedile, 40 x 30 x 20 cm. Il trolley in cabina costa 22 € se lo aggiungi adesso, fino a 75 € se lo scoprono al gate. Se hai un’altra tariffa, cambiala in Prepara.${S.bagForm.type==='trolley'&&!r.ok?' E con le misure che hai inserito non passerebbe comunque.':''}`,a:'trolley'}}},
+ {k:['gate','imbarc','gruppo','tocca','salire','salgo'],f:()=>{
+  if(S.status==='cancel')return{t:'Il volo è cancellato, quindi non c’è un gate. Scegli il piano B in prima pagina.',a:'pianob'};
+  if(!S.gate)return{t:'Il gate non è ancora assegnato. Probabilmente sarà in zona B: puoi aspettare lì vicino, ti avvisiamo appena esce.',a:'servizi'};
+  let t=`Il tuo gate è ${S.gate}${S.prevGate?`, cambiato da ${S.prevGate}`:''}, a ${walk()} minuti a piedi. Il gruppo ${F.group} sale verso le ${hm(groupAt())}`;
+  t+=['aeroporto','gate'].includes(S.moment)?`: puoi restare dove sei fino alle ${hm(stayUntil())}.`:'.';
+  if(S.board&&S.board<6)t+=` Adesso sta salendo il gruppo ${S.board}.`;
+  return{t,a:'tempo'}}},
+ {k:['ritard','quando parte','a che ora parte','in orario','quando arrivo','a che ora arrivo','atterr'],f:()=>{const s=st();return{t:S.status==='cancel'?'Il volo è cancellato per un guasto tecnico. Il piano B è pronto in prima pagina.':S.delay?`${s.lab}. ${s.why} Ora parte alle ${hm(F.dep+S.delay)}.`:`Il volo è in orario: parte alle ${hm(F.dep)} e arriva a Barcellona alle ${hm(F.arr)}.`,a:S.delay||S.status==='cancel'?'diritti':null}}},
+ {k:['uscir','casa','treno','arrivare in aeroporto','quanto prima','partire da'],f:()=>{const L=leave();return{t:`Esci di casa alle ${hm(L.t)} (${ORIG[S.origin].n}). Il calcolo conta viaggio, coda ai controlli, minuti a piedi fino al gate e 15 minuti di margine.`,a:'uscire'}}},
+ {k:['mangi',' bar ','fame','cibo','ristor','caff','panino','colazion'],f:()=>({t:`Puoi ordinare dal telefono e ritirare sullo scaffale del tuo gate: per esempio panino caprese e acqua a 9,50 €, pronto in 12 minuti.${S.voucher||S.status==='cancel'?' Hai anche un voucher da 12 € per il ritardo.':''}`,a:'cibo'})},
+ {k:['presa','caric','lavor','wifi','wi fi','tranquill','silenz','dorm','riposa'],f:()=>({t:'Tra i gate B10 e B14 c’è un tavolo con prese USB-C e 230 V, a 1 minuto. Se vuoi silenzio, l’area silenziosa sopra la zona B è a 5 minuti.',a:'servizi'})},
+ {k:['aiuto','sedia','assisten','accompagn','disabil','bambin','prima volta','paura','ansia'],f:()=>({t:'L’assistenza in aeroporto è gratuita e si chiede anche il giorno stesso. Scegli che aiuto ti serve e dove sei: ti diciamo chi arriva e tra quanto.',a:'aiuto'})},
+ {k:['posto','sedile','gambe','spazio','fila'],f:()=>({t:`Hai il posto ${S.seat}. Per più spazio scegli la fila 1 a 18 € o le uscite di emergenza nelle file 12 e 13 a 15 €, circa 10 cm in più ma niente bambini. Evita la fila 11, che non si reclina, e la 30, accanto ai bagni.`,a:'posto'})},
+ {k:['bagn','toilet',' wc '],f:()=>({t:'Il bagno più vicino è accanto al gate B12. Quello accessibile con fasciatoio è in zona B, vicino alla fontanella, a 2 minuti.',a:'servizi'})},
+ {k:['condivid','mamma','papa','chi mi aspetta','prendere','seguir'],f:()=>({t:'Puoi mandare un link a chi ti aspetta: lo apre dal browser, senza app, e riceve gli stessi avvisi su ritardi e atterraggio. Non vede il tuo posto né la carta d’imbarco.',a:'condividi'})},
+ {k:['quanto tempo','quanto manca','posso restare','quanto ho'],f:()=>['aeroporto','gate'].includes(S.moment)?{t:`Puoi restare dove sei fino alle ${hm(stayUntil())}. Contiamo quando sale il gruppo ${F.group}, i minuti a piedi fino al gate e la coda ai controlli.`,a:'tempo'}:{t:`Non sei ancora in aeroporto: esci di casa alle ${hm(leave().t)}.`,a:'uscire'}}
+];
+function canned(q){
+ const n=' '+q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[’‘]/g,"'").replace(/[^a-z0-9']+/g,' ')+' ';
+ for(const r of CAN)if(r.k.some(k=>n.includes(k)))return r.f(n);
+ return{t:'Su questo non ho un’informazione sicura. Chiedi al banco della compagnia o all’Info Point dell’aeroporto. Io posso aiutarti con gate, ritardi, bagaglio, liquidi, controlli, servizi e diritti.',a:null};
+}
+function chatMode(){$('chatMode').textContent=AI?'Risposte AI con i dati del tuo volo':'Risposte pronte, scritte dalla nostra ricerca'}
+function drawChat(){
+ $('chatLog').innerHTML=S.chat.map((m,i)=>`<div class="msg ${m.who}" id="m${i}">${m.wait?'<span class="dots" aria-label="Sto scrivendo"><i></i><i></i><i></i></span>':esc(m.text)}</div>${m.who==='bot'&&i>0&&!m.wait?`<div class="msgx">${m.act&&ACT[m.act]?`<button class="mbtn" data-act="do" data-arg="${m.act}">${esc(ACT[m.act].l)}</button>`:''}<button class="ibtn" data-act="speak" data-arg="${i}" aria-label="Leggi ad alta voce">${I.spk}</button><span class="sm">${m.src==='ai'?'Risposta AI':'Risposta pronta'}${m.note?' · '+esc(m.note):''}</span></div>`:''}`).join('');
+ $('chatChips').innerHTML=chips().map(q=>`<button data-act="ask" data-arg="${esc(q)}">${esc(q)}</button>`).join('');
+ const l=$('chatLog');l.scrollTop=l.scrollHeight;
+}
+async function send(q){
+ q=String(q||'').trim();if(!q||busy)return;
+ $('chatIn').value='';base='';
+ S.chat.push({who:'me',text:q});
+ const m={who:'bot',text:'',src:AI?'ai':'pronta',act:null,wait:true};S.chat.push(m);const idx=S.chat.length-1;
+ drawChat();busy=true;
+ if(AI){
+  try{
+   const r=await AI(history(q),{modelTier:'quick',cache:false,onText:({text})=>{const el=$('m'+idx);m.wait=false;m.text=clean(text);if(el)el.textContent=m.text||'…'}});
+   const full=(r&&r.text)||m.text;
+   m.text=clean(full)||'Su questo non ho un’informazione sicura. Chiedi al banco della compagnia o all’Info Point.';m.act=pickAct(full);
+  }catch(e){
+   const c=canned(q);m.text=c.t;m.act=c.a;m.src='pronta';
+   if(e&&e.code==='not_granted'){AI=null;chatMode()}else if(e&&e.code==='rate_limited')m.note='troppe domande, riprova tra poco';
+  }
+ }else{await sleep(450);const c=canned(q);m.text=c.t;m.act=c.a}
+ m.wait=false;busy=false;drawChat();
+}
+function speak(i){
+ const m=S.chat[i];if(!m||!m.text)return;
+ if(TTS){TTS.speak(m.text).catch(()=>{});return}
+ try{if('speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(m.text);u.lang='it-IT';speechSynthesis.speak(u)}}catch(e){}
+}
+function setupDict(){
+ const b=$('micBtn');b.classList.remove('hidden');
+ DICT.onPartial(({text})=>{$('chatIn').value=(base+text).trim()});
+ DICT.onFinal(({text})=>{base+=text+' ';$('chatIn').value=base.trim()});
+ DICT.onState(({state})=>{listening=state==='listening';b.classList.toggle('on',listening);b.setAttribute('aria-label',listening?'Ferma la dettatura':'Fai la domanda a voce')});
+ b.addEventListener('click',()=>{if(listening){DICT.stop().catch(()=>{});return}base=$('chatIn').value?$('chatIn').value+' ':'';DICT.start().catch(e=>{if(e&&e.code==='not_granted')b.classList.add('hidden')})});
+}
+$('chatForm').addEventListener('submit',e=>{e.preventDefault();send($('chatIn').value)});
+function caps(){
+ const c=window.claude;if(!c||typeof c.use!=='function')return false;
+ c.use('sample').then(x=>{AI=x||null;chatMode()}).catch(()=>{});
+ c.use('dictation').then(x=>{if(x&&!DICT){DICT=x;setupDict()}}).catch(()=>{});
+ c.use('tts').then(x=>{TTS=x||null}).catch(()=>{});
+ return true;
+}
+
+/* Avvio */
+{const d=new Date();$('iDate').value=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
+{const h=location.hash.slice(1);if(TABS.includes(h))S.tab=h}
+show();setDemo(S.demo);chatMode();
+if(!caps())setTimeout(caps,1500);
+
+}
+</script>
+</body>
+</html>
