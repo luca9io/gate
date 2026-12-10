@@ -998,7 +998,7 @@ if(LIVE_ON&&!REGIA&&'EventSource' in window){
  es.onmessage=e=>{
   let x;try{x=JSON.parse(e.data)}catch(err){return}
   if(x.event&&x.event!=='message')return;
-  liveApply(x.message,Date.now()/1000-(x.time||0)<15);
+  liveApply(x.message,Date.now()/1000-(x.time||0)<6);
  };
 }
 
